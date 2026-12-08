@@ -78,8 +78,7 @@ object YouTubeMusic {
         ))
     }
 
-    internal fun catalogueLanguage(): String = app?.resources?.configuration?.locales?.get(0)?.language
-        ?.takeIf(String::isNotBlank) ?: "en"
+    internal fun catalogueLanguage(): String = catalogueLanguageFor(app?.resources?.configuration?.locales?.get(0)?.language)
 
     private val preferences get() = app?.getSharedPreferences("youtube_music", Context.MODE_PRIVATE)
     @Volatile private var visitor: String? = null
@@ -222,7 +221,7 @@ object YouTubeMusic {
         visitorData?.let { client.put("visitorData", it) }
         body.put("context", JSONObject().put("client", client))
         val request = Request.Builder()
-            .url("https://music.youtube.com/youtubei/v1/$endpoint?prettyPrint=false&key=$MUSIC_API_KEY")
+            .url("https://music.youtube.com/youtubei/v1/$endpoint?prettyPrint=false&key=${YouTubeClientKeys.WEB_REMIX}")
             .header("Origin", "https://music.youtube.com").header("Referer", "https://music.youtube.com/")
             .header("User-Agent", BROWSER_AGENT).header("X-Goog-Api-Format-Version", "1")
             .apply { visitorData?.let { header("X-Goog-Visitor-Id", it) } }
@@ -237,6 +236,8 @@ object YouTubeMusic {
             val headersMs = android.os.SystemClock.elapsedRealtime() - started
             if (!response.isSuccessful) {
                 android.util.Log.d("MeloSearch", "ytm $endpoint ${response.code} after ${headersMs}ms")
+                if (response.code == 400) `in`.melo.data.CrashReporting.malformedRequest("youtube-music", endpoint,
+                    runCatching { JSONObject(response.body?.string().orEmpty()).optJSONObject("error")?.optString("message")?.take(120) }.getOrNull())
                 throw YouTubeFailure("YouTube Music answered ${response.code}.", response.code.toString())
             }
             val json = JSONObject(response.body?.string().orEmpty())
@@ -594,7 +595,34 @@ fun youTubePlaylistId(input: String): String? {
     return text.removePrefix("VL").takeIf { Regex("^(PL|OLAK5uy_|RD|LM|UU|FL)[A-Za-z0-9_-]{8,}$").matches(it) }
 }
 
-/** Chooses the first usable device region; saved manual country overrides are never consulted. */
+/**
+ * Chooses the first device region YouTube Music serves; saved manual country overrides are never
+ * consulted. YouTube answers 400 to every request that names any other region, so a SIM or network
+ * from one of those (often reached through a VPN) falls through to the next clue.
+ */
 internal fun deviceCatalogueCountry(candidates: List<String?>): String = candidates.firstNotNullOfOrNull { value ->
-    value?.trim()?.uppercase(Locale.ROOT)?.takeIf { code -> code.length == 2 && code.all { it in 'A'..'Z' } }
+    value?.trim()?.uppercase(Locale.ROOT)?.takeIf { it in YOUTUBE_REGIONS }
 } ?: AppSettings.YOUTUBE_COUNTRY_IN
+
+/** The interface language YouTube Music takes for [language], or English: any other code is answered with 400. */
+internal fun catalogueLanguageFor(language: String?): String =
+    language?.trim()?.lowercase(Locale.ROOT)?.takeIf { it in YOUTUBE_LANGUAGES } ?: "en"
+
+/** The regions YouTube Music accepts as `gl`. */
+private val YOUTUBE_REGIONS = setOf(
+    "AE", "AM", "AR", "AT", "AU", "AZ", "BA", "BD", "BE", "BG", "BH", "BO", "BR", "BY", "CA", "CH", "CL", "CO", "CR",
+    "CY", "CZ", "DE", "DK", "DO", "DZ", "EC", "EE", "EG", "ES", "FI", "FR", "GB", "GE", "GH", "GR", "GT", "HK", "HN",
+    "HR", "HU", "ID", "IE", "IL", "IN", "IQ", "IS", "IT", "JM", "JO", "JP", "KE", "KH", "KR", "KW", "KZ", "LA", "LB",
+    "LI", "LK", "LT", "LU", "LV", "LY", "MA", "MD", "ME", "MK", "MT", "MX", "MY", "NG", "NI", "NL", "NO", "NP", "NZ",
+    "OM", "PA", "PE", "PG", "PH", "PK", "PL", "PR", "PT", "PY", "QA", "RO", "RS", "RU", "SA", "SE", "SG", "SI", "SK",
+    "SN", "SV", "TH", "TN", "TR", "TW", "TZ", "UA", "UG", "US", "UY", "VE", "VN", "YE", "ZA", "ZW",
+)
+
+/** The base languages YouTube Music accepts as `hl` (Android's legacy "in" and "iw" included). */
+private val YOUTUBE_LANGUAGES = setOf(
+    "af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "da", "de", "el", "en", "es", "et", "eu", "fa",
+    "fi", "fil", "fr", "gl", "gu", "he", "hi", "hr", "hu", "hy", "id", "in", "is", "it", "iw", "ja", "ka", "kk", "km",
+    "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "nb", "ne", "nl", "no", "or", "pa", "pl",
+    "pt", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sv", "sw", "ta", "te", "th", "tl", "tr", "uk", "ur", "uz", "vi",
+    "zh", "zu",
+)

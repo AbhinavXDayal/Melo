@@ -542,4 +542,15 @@
     <string name="audio_quality_low">Low</string>
     <string name="audio_quality_high">High</string>
     <string name="audio_quality_lossless">Lossless</string>
+    <string name="playback_skipped_untitled">this track</string>
+    <string name="playback_skipped_copyright_by">Skipped “%1$s”: blocked by a copyright claim from %2$s</string>
+    <string name="playback_skipped_copyright">Skipped “%1$s”: blocked by a copyright claim</string>
+    <string name="playback_skipped_region">Skipped “%1$s”: not available in your country</string>
+    <string name="playback_skipped_age">Skipped “%1$s”: age-restricted on YouTube</string>
+    <string name="playback_skipped_private">Skipped “%1$s”: the video is private</string>
+    <string name="playback_skipped_premium">Skipped “%1$s”: needs YouTube Music Premium</string>
+    <string name="playback_skipped_paid">Skipped “%1$s”: paid content</string>
+    <string name="playback_skipped_removed">Skipped “%1$s”: the channel behind it was removed</string>
+    <string name="playback_skipped_not_found">Skipped “%1$s”: not found on YouTube Music</string>
+    <string name="playback_skipped_unavailable">Skipped “%1$s”: not available on YouTube</string>
 </resources>

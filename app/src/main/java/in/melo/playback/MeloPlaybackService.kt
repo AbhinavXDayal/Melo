@@ -38,10 +38,28 @@ class MeloPlaybackService : MediaSessionService() {
     private var normalizingSink: NormalizingAudioSink? = null
     private var discord: DiscordPresence? = null
     private var upgrader: LosslessUpgrader? = null
-    private val effectsScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate + kotlinx.coroutines.SupervisorJob())
+    private val effectsScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.Dispatchers.Main.immediate + kotlinx.coroutines.SupervisorJob() +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, error ->
+                android.util.Log.e("MeloPlaybackService", "side task failed", error)
+                `in`.melo.data.diagnostics.DiagnosticLog.record("recovered", "service task ${error.javaClass.name}")
+                `in`.melo.data.CrashReporting.nonFatal("service task failed", error)
+            },
+    )
     override fun onCreate() {
         super.onCreate()
         val renderers = object : DefaultRenderersFactory(this) {
+            init {
+                setEnableDecoderFallback(true)
+                setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                    val selector = if (AudioOutputPolicy.softwareDecodersOnly) {
+                        androidx.media3.exoplayer.mediacodec.MediaCodecSelector.PREFER_SOFTWARE
+                    } else {
+                        androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT
+                    }
+                    selector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+                }
+            }
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
                 NormalizingAudioSink(DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
