@@ -41,7 +41,6 @@ import `in`.melo.utils.formatSongCount
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -579,98 +578,111 @@ private fun PlaylistsTab(
             ?.key ?: "—"
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = MeloLayout.Space4, end = MeloLayout.Space4, top = 4.dp, bottom = bottom),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val gridRows = remember(playlists) { playlists.take(6).chunked(3) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = MeloLayout.Space4, end = MeloLayout.Space4, top = 4.dp, bottom = bottom),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(playlists, key = Music::id) { item ->
-            val playlist = item.toPlaylist()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MeloLayout.ArtworkShape)
-                    .combinedClickable(
-                        role = Role.Button,
-                        onClick = { open(item) },
-                        onLongClick = { onLongPress(item) },
-                    ),
-            ) {
-                SmartImage(
-                    model = item.imageUrl,
-                    contentDescription = playlist.name,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(MeloLayout.ArtworkShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    shape = MeloLayout.ArtworkShape,
-                    targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = playlist.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (playlist.songCount > 0) {
-                    Text(
-                        text = formatSongCount(playlist.songCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            gridRows.forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowItems.forEach { item ->
+                        val playlist = item.toPlaylist()
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(MeloLayout.ArtworkShape)
+                                .combinedClickable(
+                                    role = Role.Button,
+                                    onClick = { open(item) },
+                                    onLongClick = { onLongPress(item) },
+                                ),
+                        ) {
+                            SmartImage(
+                                model = item.imageUrl,
+                                contentDescription = playlist.name,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(MeloLayout.ArtworkShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                shape = MeloLayout.ArtworkShape,
+                                targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = playlist.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    repeat(3 - rowItems.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
 
         if (recentTracks.isNotEmpty()) {
-            item(key = "library_recently_played", span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = recentTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = recentTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(recentTracks, key = { "recent_${it.id}" }) { track ->
-                            Column(
+                    items(recentTracks, key = { "recent_${it.id}" }) { track ->
+                        val pillShape = RoundedCornerShape(12.dp)
+                        Row(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(pillShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), pillShape)
+                                .clickable(role = Role.Button) {
+                                    ui.playSongs(recentSongs, track.toSong(), recentTitle)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SmartImage(
+                                model = track.imageUrl,
+                                contentDescription = track.title,
                                 modifier = Modifier
-                                    .width(104.dp)
-                                    .clip(MeloLayout.ArtworkShape)
-                                    .clickable(role = Role.Button) {
-                                        ui.playSongs(recentSongs, track.toSong(), recentTitle)
-                                    },
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                shape = RoundedCornerShape(8.dp),
+                                targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
+                            )
+                            Column(
+                                modifier = Modifier.width(108.dp),
+                                verticalArrangement = Arrangement.Center,
                             ) {
-                                SmartImage(
-                                    model = track.imageUrl,
-                                    contentDescription = track.title,
-                                    modifier = Modifier
-                                        .size(104.dp)
-                                        .clip(MeloLayout.ArtworkShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                    shape = MeloLayout.ArtworkShape,
-                                    targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
-                                )
-                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = track.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -691,39 +703,35 @@ private fun PlaylistsTab(
             }
         }
 
-        item(key = "library_listening_stats", span = { GridItemSpan(maxLineSpan) }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.library_listening_stats),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.library_listening_stats),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                LibraryStatCard(
+                    value = hoursText,
+                    label = stringResource(R.string.library_stats_hours),
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    LibraryStatCard(
-                        value = hoursText,
-                        label = stringResource(R.string.library_stats_hours),
-                        modifier = Modifier.weight(1f),
-                    )
-                    LibraryStatCard(
-                        value = recordedHistory.size.toString(),
-                        label = stringResource(R.string.library_stats_plays),
-                        modifier = Modifier.weight(1f),
-                    )
-                    LibraryStatCard(
-                        value = topArtist,
-                        label = stringResource(R.string.library_stats_top_artist),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                LibraryStatCard(
+                    value = recordedHistory.size.toString(),
+                    label = stringResource(R.string.library_stats_plays),
+                    modifier = Modifier.weight(1f),
+                )
+                LibraryStatCard(
+                    value = topArtist,
+                    label = stringResource(R.string.library_stats_top_artist),
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
