@@ -419,7 +419,7 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                     )
                                 }
                             } else {
-                                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                                HorizontalPager(state = pagerState, userScrollEnabled = false, modifier = Modifier.fillMaxSize()) { page ->
                                     val tab = libraryTabs[page]
                                     val isEmpty = when (tab) {
                                         LibraryTabId.PLAYLISTS -> localPlaylists.isEmpty() && youTubePlaylists.isEmpty() && content.playlists.isEmpty()
