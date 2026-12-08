@@ -13,18 +13,29 @@ import androidx.compose.foundation.text.KeyboardOptions
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import `in`.melo.presentation.components.MeloButton
+import `in`.melo.presentation.components.MeloButtonSize
+import `in`.melo.presentation.components.MeloButtonStyle
+import `in`.melo.presentation.components.SmartImage
+import `in`.melo.utils.formatSongCount
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -81,6 +92,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -215,6 +227,7 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
     var albumsAsList by rememberSaveable { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     var creatingPlaylist by remember { mutableStateOf(false) }
+    var showPlaylistActionDialog by remember { mutableStateOf(false) }
     val localPlaylists by model.localPlaylists.collectAsStateWithLifecycle()
     val youTubePlaylists by model.youTubePlaylists.collectAsStateWithLifecycle()
     val youTubeLoading by model.youTubeLoading.collectAsStateWithLifecycle()
@@ -289,41 +302,20 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
         containerColor = `in`.melo.presentation.components.pageBackground(),
         topBar = {
             // No fill behind the header: the list starts below it, so nothing ever runs under it.
-            Column {
-                // The same title bar as Home, Explore and Podcasts: large title beside the actions,
-                // staying put (and full size) while the shelves scroll under it.
-                HomeGradientTopBar(
-                    onSettingsClick = { navController.navigateSafely(Screen.Settings.route) },
-                    onHistoryClick = { navController.navigateSafely(Screen.History.route) },
-                    profileImageUrl = youTubeAccount?.photoUrl,
-                    profileName = youTubeAccount?.name,
-                    profileHandle = youTubeAccount?.handle,
-                    spotifyConnected = discovery.spotifyEnabled,
-                    spotifyProfile = spotifyProfile,
-                    onProfileClick = { navController.navigateSafely(Screen.SettingsCategory.createRoute("account")) },
-                    transparentContainer = true,
-                    settingsButtonDirect = true,
-                    title = stringResource(R.string.library_screen_title),
-                )
-                LazyRow(
-                    state = tabRowState,
-                    horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space2),
-                    contentPadding = PaddingValues(horizontal = MeloLayout.PageGutter),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    itemsIndexed(libraryTabs, key = { _, tab -> tab.storageKey }) { index, tab ->
-                        val selected = pagerState.currentPage == index
-                        // The shared chip: glass over the colour background, solid in its colour when chosen.
-                        MeloChip(
-                            label = stringResource(tab.titleRes),
-                            selected = selected,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            onWash = true,
-                        )
-                    }
-                }
-            }
+            HomeGradientTopBar(
+                onSettingsClick = { navController.navigateSafely(Screen.Settings.route) },
+                onHistoryClick = { navController.navigateSafely(Screen.History.route) },
+                profileImageUrl = youTubeAccount?.photoUrl,
+                profileName = youTubeAccount?.name,
+                profileHandle = youTubeAccount?.handle,
+                spotifyConnected = discovery.spotifyEnabled,
+                spotifyProfile = spotifyProfile,
+                onProfileClick = { navController.navigateSafely(Screen.SettingsCategory.createRoute("account")) },
+                transparentContainer = true,
+                settingsButtonDirect = true,
+                showHistoryAndMenu = false,
+                title = stringResource(R.string.library_screen_title),
+            )
         }
     ) { inner ->
         Box(Modifier.padding(top = inner.calculateTopPadding()).fillMaxSize()) {
@@ -341,7 +333,7 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                             LibraryActionRow(
                                 modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
                                 onMainActionClick = {
-                                    if (currentTab == LibraryTabId.PLAYLISTS) { creatingPlaylist = true; return@LibraryActionRow }
+                                    if (currentTab == LibraryTabId.PLAYLISTS) { showPlaylistActionDialog = true; return@LibraryActionRow }
                                     if (currentTab == LibraryTabId.DOWNLOADS) {
                                         ui.playSongsShuffled(downloads.values.filter { it.isComplete && it.track.matchesLibrarySearch(searchQuery) }.map { it.track.toSong() }, downloadsTitle)
                                         return@LibraryActionRow
@@ -371,7 +363,8 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                 showSortButton = options.isNotEmpty(),
                                 onSortClick = { showSortSheet = true },
                                 isPlaylistTab = currentTab == LibraryTabId.PLAYLISTS,
-                                showImportButton = true,
+                                mainActionLabel = if (currentTab == LibraryTabId.PLAYLISTS) "${stringResource(R.string.library_action_new)} / ${stringResource(R.string.common_import)}" else null,
+                                showImportButton = false,
                                 onImportM3uClick = { importing = true },
                                 isShuffleEnabled = stable.isShuffleEnabled,
                             )
@@ -479,6 +472,41 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
     }
     if (creatingPlaylist) `in`.melo.presentation.components.SpotifyPlaylistEditor(model, onDismiss = { creatingPlaylist = false },
         onSaved = { created -> created?.let { ui.register(it); navController.openMusic(ui, it) } })
+    if (showPlaylistActionDialog) {
+        AlertDialog(
+            onDismissRequest = { showPlaylistActionDialog = false },
+            title = { Text(stringResource(R.string.library_tab_playlists)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MeloButton(
+                        text = stringResource(R.string.library_action_new),
+                        onClick = {
+                            showPlaylistActionDialog = false
+                            creatingPlaylist = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        size = MeloButtonSize.Medium,
+                        style = MeloButtonStyle.Tonal,
+                    )
+                    MeloButton(
+                        text = stringResource(R.string.common_import),
+                        onClick = {
+                            showPlaylistActionDialog = false
+                            importing = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        size = MeloButtonSize.Medium,
+                        style = MeloButtonStyle.Tonal,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPlaylistActionDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
 
     if (showSortSheet && options.isNotEmpty()) {
         LibrarySortBottomSheet(
@@ -498,17 +526,55 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
 
 @Composable
 private fun PlaylistsTab(playlists: List<Music>, bottom: Dp, open: (Music) -> Unit, onLongPress: (Music) -> Unit) {
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = bottom),
-        verticalArrangement = Arrangement.spacedBy(`in`.melo.presentation.components.listSpacing()),
+        contentPadding = PaddingValues(start = MeloLayout.Space4, end = MeloLayout.Space4, top = 4.dp, bottom = bottom),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(playlists, key = Music::id) { item ->
-            PlaylistItem(
-                playlist = item.toPlaylist(),
-                onClick = { open(item) },
-                onLongPress = { onLongPress(item) },
-            )
+            val playlist = item.toPlaylist()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MeloLayout.ArtworkShape)
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClick = { open(item) },
+                        onLongClick = { onLongPress(item) },
+                    ),
+            ) {
+                SmartImage(
+                    model = item.imageUrl,
+                    contentDescription = playlist.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(MeloLayout.ArtworkShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    shape = MeloLayout.ArtworkShape,
+                    targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = playlist.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (playlist.songCount > 0) {
+                    Text(
+                        text = formatSongCount(playlist.songCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

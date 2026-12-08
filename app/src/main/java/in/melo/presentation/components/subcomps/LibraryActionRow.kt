@@ -86,6 +86,7 @@ fun LibraryActionRow(
     showLocateButton: Boolean = false,
     showImportButton: Boolean = true,
     isPlaylistTab: Boolean,
+    mainActionLabel: String? = null,
     onImportM3uClick: () -> Unit = {},
     isFoldersTab: Boolean = false,
     modifier: Modifier = Modifier,
@@ -151,7 +152,7 @@ fun LibraryActionRow(
                         modifier = Modifier.height(genHeight).pressSink(dent)
                     ) {
                         val icon = if (isPlaylistTab) MeloIcons.PlaylistAdd else MeloIcons.Shuffle
-                        val text = if (isPlaylistTab) {
+                        val text = mainActionLabel ?: if (isPlaylistTab) {
                             stringResource(R.string.library_action_new)
                         } else {
                             stringResource(R.string.common_shuffle)
