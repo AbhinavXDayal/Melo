@@ -229,9 +229,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
     val recentFeed = if (recentConfig?.visible == true) homeRecent.take(recentConfig.count) else emptyList()
     val recentTitle = shelfTitles[HomeShelf.RECENT].orEmpty()
     val personalizedHome = youTubeHome.personalizedShelves
-    val activeDialSource = if (settings.homeDialSource == AppSettings.DIAL_SOURCE_SPOTIFY && !discovery.spotifyEnabled) {
-        AppSettings.DIAL_SOURCE_YOUTUBE
-    } else settings.homeDialSource
+    val activeDialSource = AppSettings.DIAL_SOURCE_MIX
     val spotifyDialRefreshKey = HomeDialRounds.shuffle
     val dialContext = androidx.compose.ui.platform.LocalContext.current
     val newReleaseIds = remember(personalizedHome) {
@@ -295,14 +293,38 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
             addAll(shelvesRanked(3))
             addAll(dialHistory)
         }
+        val historyPool = playedLately
+        val historyIds = historyPool.mapTo(HashSet(), Music::id)
+        val ytMusicPool = buildList {
+            addAll(shelvesRanked(0))
+            addAll(shelvesRanked(1))
+            addAll(shelvesRanked(2))
+            addAll(shelvesRanked(3))
+            addAll(personalizedHome.flatMap(YouTubeHomeShelf::items))
+        }.filter { it.id !in historyIds && !(settings.homeArtistDialEnabled && it.kind == MusicKind.Artist) }
+            .distinctBy(Music::id)
+        val ytIds = ytMusicPool.mapTo(HashSet(), Music::id)
+        val spotifyPool = if (discovery.spotifyEnabled) {
+            (spotifyHistory.filter { it.source == `in`.melo.data.MusicSource.Spotify } +
+                content?.savedTracks.orEmpty() +
+                content?.playlists.orEmpty())
+                .filter { it.id !in historyIds && it.id !in ytIds }
+                .distinctBy(Music::id)
+                .shuffled(kotlin.random.Random(spotifyDialRefreshKey))
+        } else emptyList()
         when (activeDialSource) {
+            AppSettings.DIAL_SOURCE_MIX -> buildList {
+                val pools = listOf(historyPool, ytMusicPool, spotifyPool).filter { it.isNotEmpty() }
+                val maxSize = pools.maxOfOrNull { it.size } ?: 0
+                for (i in 0 until maxSize) {
+                    pools.forEach { pool -> if (i < pool.size) add(pool[i]) }
+                }
+                addAll(dialHistory)
+            }
             AppSettings.DIAL_SOURCE_HISTORY -> dialHistory
             AppSettings.DIAL_SOURCE_SPOTIFY -> buildList {
                 // Shuffled by the refresh key alone, so only a refresh deals them anew.
-                addAll(buildList {
-                    addAll(spotifyHistory.filter { it.source == `in`.melo.data.MusicSource.Spotify })
-                    addAll(content?.savedTracks.orEmpty())
-                }.distinctBy(Music::id).shuffled(kotlin.random.Random(spotifyDialRefreshKey)))
+                addAll(spotifyPool)
                 addAll(youTubeDial)
             }
             else -> youTubeDial
@@ -320,7 +342,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
     // Dealt once a round (launch or pull to refresh) when the round's feed has arrived, and kept
     // so a song starting doesn't move the tiles; History is built as it goes.
     val dialRound = HomeDialRounds.round
-    val dialKey = "$activeDialSource|${settings.homeDialLocalFiles}|${settings.homeArtistDialEnabled}"
+    val dialKey = "$activeDialSource|v2|${settings.homeDialLocalFiles}|${settings.homeArtistDialEnabled}"
     val feedFresh = youTubeHome.personalizedLoadedAt > HomeDialRounds.roundStartedAt
     val dealtDial = HomeDialRounds.speedDial
     // The dials the last launch dealt, shown at once until
@@ -328,7 +350,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
     val savedSpeedDial = remember(model) { model.savedDial(SAVED_SPEED_DIAL) }
     val savedMixes = remember(model) { model.savedDial(SAVED_MIXES_DIAL) }
     val speedDialPicks = when {
-        activeDialSource == AppSettings.DIAL_SOURCE_HISTORY -> livePicks
+        activeDialSource == AppSettings.DIAL_SOURCE_HISTORY || activeDialSource == AppSettings.DIAL_SOURCE_MIX -> livePicks
         dealtDial != null && dealtDial.key == dialKey -> dealtDial.items
         dealtDial == null && savedSpeedDial != null && savedSpeedDial.first == dialKey -> savedSpeedDial.second
         else -> livePicks
@@ -480,9 +502,11 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
     val hasArtistPage = showArtistDial && !showHomeSkeleton
     val hasArtistPageState = rememberUpdatedState(hasArtistPage)
     val homeSpeedDialVisible = settings.homeSpeedDialEnabled &&
-        (displayedSpeedDialEntries.isNotEmpty() || youTubeHome.chips.isNotEmpty() || showSpeedDialSkeleton)
-    val hasHomeChips = youTubeHome.chips.isNotEmpty()
-    val homeChipsIndexOffset = if (hasHomeChips) 1 else 0
+        (displayedSpeedDialEntries.isNotEmpty() || showSpeedDialSkeleton)
+    val hasHomeChips = false
+    val homeChipsIndexOffset = 2 + (if (hasHomeChips) 1 else 0)
+    var activeJamCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var showJamDialog by rememberSaveable { mutableStateOf(false) }
     // First feed shelf, after the pinned chips, Speed Dial and the artist dial.
     val feedCategoriesIndex = homeChipsIndexOffset + (if (homeSpeedDialVisible) 1 else 0) + (if (hasArtistPage) 1 else 0)
     var homeChipsPx by remember { mutableIntStateOf(0) }
@@ -610,6 +634,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                     pullFraction = { pullState.distanceFraction },
                     animateLogo = !`in`.melo.presentation.utils.LocalReducedMotion.current,
                     markAsTitle = homePage == HomeTitlePage.HOME,
+                    showHistoryAndMenu = false,
                     title = stringResource(
                         when (homePage) {
                             HomeTitlePage.HOME -> R.string.nav_bar_home
@@ -652,6 +677,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
             ) {
                 LazyColumn(
                     state = listState,
+                    userScrollEnabled = false,
                     flingBehavior = if (homeSpeedDialVisible && !`in`.melo.presentation.utils.LocalReducedMotion.current) dialFling else evenFling,
                     modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()),
                     contentPadding = PaddingValues(
@@ -675,13 +701,81 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                             }
                         }
                     }
+                    item(key = "home_daily_mix") {
+                        val favorites by model.favorites.collectAsStateWithLifecycle()
+                        val dailyMixTracks = remember(recordedHistory, library.content?.savedTracks, favorites, recent, homeRecommendations.youtubeRecent) {
+                            model.dailyMixTracks()
+                        }
+                        val dailyMixTitle = stringResource(R.string.home_daily_mix)
+                        val dailyMixArtwork = dailyMixTracks.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
+                        HomeDailyMixCard(
+                            artworkUrl = dailyMixArtwork,
+                            onCardClick = { open(model.dailyMixItem()) },
+                            onPlayClick = {
+                                if (dailyMixTracks.isNotEmpty()) {
+                                    val songs = dailyMixTracks.map { it.toSong() }
+                                    ui.playSongs(songs, songs.first(), dailyMixTitle)
+                                }
+                            },
+                            modifier = Modifier.padding(top = MeloLayout.Space2),
+                        )
+                    }
+                    item(key = "home_jam") {
+                        val isSignedIn = youTubeAccount != null || discovery.spotifyEnabled
+                        val meloUsername by model.meloUsername.collectAsStateWithLifecycle()
+                        val jamContext = androidx.compose.ui.platform.LocalContext.current
+                        var showUsernamePrompt by remember { mutableStateOf(false) }
+                        val ensureJamCode: () -> String = {
+                            activeJamCode ?: ("MELO-" + (1000..9999).random()).also { activeJamCode = it }
+                        }
+                        HomeJamSection(
+                            isSignedIn = isSignedIn,
+                            meloUsername = meloUsername,
+                            activeJamCode = activeJamCode,
+                            onStartOrOpenJam = {
+                                ensureJamCode()
+                                showJamDialog = true
+                            },
+                            onInviteFriends = {
+                                ensureJamCode()
+                                showJamDialog = true
+                            },
+                            onJoinJam = { code ->
+                                activeJamCode = code
+                                model.showMessage("${jamContext.getString(R.string.home_jam_title)}: $code")
+                            },
+                            onSignInClick = {
+                                navController.navigateSafely(Screen.SettingsCategory.createRoute("account"))
+                            },
+                            onPickUsernameClick = { showUsernamePrompt = true },
+                        )
+                        if (showUsernamePrompt) {
+                            UsernamePickerDialog(
+                                currentUsername = meloUsername,
+                                onSave = { raw -> model.registerMeloUsername(raw) },
+                                onDismiss = { showUsernamePrompt = false },
+                            )
+                        }
+                        if (showJamDialog && activeJamCode != null) {
+                            val code = activeJamCode!!
+                            HomeJamHostDialog(
+                                jamCode = code,
+                                onSearchUsers = { q -> model.jamDirectory.searchUsernames(q) },
+                                onInviteUser = { targetUsername ->
+                                    model.jamDirectory.sendInvite(targetUsername, code)
+                                    model.showMessage(jamContext.getString(R.string.jam_invited_message, targetUsername, code))
+                                },
+                                onDismiss = { showJamDialog = false },
+                            )
+                        }
+                    }
                     if (homeSpeedDialVisible) {
                         item(key = "speed_dial", contentType = "speed_dial") {
                             // Keyed by the Home tab's entries too, so the pager starts afresh on
                             // Speed Dial each time Home is opened from another tab.
                             key(youTubeHome.selected?.params, HomeReselect.entries) {
                                 HomeDialPager(
-                                    mixesAvailable = !filteredHome && settings.homeMixesDialEnabled,
+                                    mixesAvailable = false,
                                     speedDial = {
                                         HomeSpeedDial(
                                             entries = displayedSpeedDialEntries,
@@ -699,41 +793,28 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                                                 }
                                             },
                                             onItemLongPress = { entry -> showDialOptions(entry.item) },
-                                            hasLuckyTile = !filteredHome && displayedLuckyTile,
-                                            onLuckyClick = {
-                                                val picks = homeRecommendations.picks.filter { it.type != HomeRecommendationType.LATEST_RELEASE }
-                                                val pick = picks.randomOrNull()
-                                                if (pick != null) {
-                                                    model.playHomeRecommendation(pick)
-                                                } else {
-                                                    (homeRecent + pins.filter { it.kind == MusicKind.Track })
-                                                        .distinctBy(Music::id)
-                                                        .randomOrNull()
-                                                        ?.let(ui::playTrack)
-                                                    null
-                                                }
-                                            },
+                                            hasLuckyTile = false,
+                                            onLuckyClick = { null },
                                             onHistoryClick = { navController.navigateSafely(Screen.History.route) },
                                             onReorderPins = null,
                                             onCustomize = null,
-                                            // The pinned chips above already give the grid its top margin.
-                                            showHeading = !hasHomeChips,
+                                            title = stringResource(R.string.home_dial_source_mix),
+                                            showTitleText = true,
+                                            showHeading = true,
                                             sharedPagerHeader = false,
-                                            maxPages = SPEED_DIAL_MAX_PAGES,
+                                            maxPages = 1,
                                             loading = showSpeedDialSkeleton,
-                                            rows = settings.homeDialRows,
-                                            pageHeight = heroPageHeight,
-                                            footerReserve = heroFooter,
-                                            maxGridHeight = heroGridRoom,
+                                            showDots = false,
+                                            rows = 2,
+                                            pageHeight = null,
+                                            footerReserve = 0.dp,
+                                            maxGridHeight = null,
                                             showLabels = settings.homeDialLabels,
                                             showPinIcon = settings.homeDialPinIcon,
-                                            tileStyle = settings.homeDialTileStyle,
+                                            tileStyle = AppSettings.DIAL_TILE_STYLE_PLAIN,
                                             showNewReleaseTags = settings.homeDialNewReleaseTags,
-                                            showHistoryTile = !filteredHome,
-                                            onScrollToFeed = {
-                                                val nextPage = if (hasArtistPage) homeChipsIndexOffset + 1 else feedCategoriesIndex
-                                                homeScope.launch { listState.animateScrollToItem(nextPage, -(if (hasArtistPage) homeDialRestPx() else homeFeedRestPx())) }
-                                            },
+                                            showHistoryTile = false,
+                                            onScrollToFeed = null,
                                         )
                                     },
                                     mixesDial = {
@@ -756,20 +837,17 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                                             sharedPagerHeader = false,
                                             maxPages = 1,
                                             loading = showHomeSkeleton && displayedMixEntries.isEmpty(),
-                                            rows = settings.homeDialRows,
-                                            pageHeight = heroPageHeight,
-                                            footerReserve = heroFooter,
-                                            maxGridHeight = heroGridRoom,
+                                            rows = 1,
+                                            pageHeight = null,
+                                            footerReserve = 0.dp,
+                                            maxGridHeight = null,
                                             showLabels = settings.homeDialLabels,
                                             showPinIcon = false,
-                                            tileStyle = settings.homeDialTileStyle,
+                                            tileStyle = AppSettings.DIAL_TILE_STYLE_PLAIN,
                                             showNewReleaseTags = settings.homeDialNewReleaseTags,
                                             showHistoryTile = false,
                                             showMixBadges = true,
-                                            onScrollToFeed = {
-                                                val nextPage = if (hasArtistPage) homeChipsIndexOffset + 1 else feedCategoriesIndex
-                                                homeScope.launch { listState.animateScrollToItem(nextPage, -(if (hasArtistPage) homeDialRestPx() else homeFeedRestPx())) }
-                                            },
+                                            onScrollToFeed = null,
                                         )
                                     },
                                     modifier = Modifier.pullUnderChips(HOME_DIAL_PULL_UP).then(Modifier.tourAnchor(TourTarget.SPEED_DIAL)),
@@ -777,6 +855,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                             }
                         }
                     }
+                    if (false) {
                     if (hasArtistPage) {
                         item(key = "artist_dial", contentType = "artist_dial") {
                             HomeSpeedDial(
@@ -799,7 +878,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                                 maxGridHeight = titledGridRoom,
                                 showLabels = settings.homeDialLabels,
                                 showPinIcon = settings.homeDialPinIcon,
-                                tileStyle = settings.homeDialTileStyle,
+                                tileStyle = AppSettings.DIAL_TILE_STYLE_PLAIN,
                                 showNewReleaseTags = false,
                                 showHistoryTile = false,
                                 onMissingArtwork = { artist -> model.loadDetail(artist) },
@@ -995,6 +1074,7 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                         if (youTubeHome.loadingMore) {
                             item(key = "home_category_loading_more") { ListeningShelfPlaceholder() }
                         }
+                    }
                     }
                 }
             }

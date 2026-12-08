@@ -285,11 +285,12 @@ internal fun HomeSpeedDial(
     showMixBadges: Boolean = false,
     onMissingArtwork: ((Music) -> Unit)? = null,
     loading: Boolean = false,
+    showDots: Boolean = true,
     onScrollToFeed: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (!loading && entries.isEmpty() && categoryChips.isEmpty() && title == null && !hasLuckyTile && !showHistoryTile) return
-    val safeRows = rows.coerceIn(3, 4)
+    val safeRows = rows.coerceIn(1, 4)
     val pageSize = SPEED_DIAL_COLUMNS * safeRows
     val reservedActionCount = (if (hasLuckyTile) 1 else 0) + (if (showHistoryTile) 1 else 0)
     val visibleEntries = maxPages?.let {
@@ -354,6 +355,7 @@ internal fun HomeSpeedDial(
         val fillsPage = pageHeight != null
         if (loading || slots.isNotEmpty()) BoxWithConstraints(
             Modifier.fillMaxWidth().then(if (fillsPage) Modifier.weight(1f) else Modifier),
+            contentAlignment = Alignment.Center,
         ) {
             val contentWidth = maxWidth - SPEED_DIAL_EDGE * 2
             val full = (contentWidth - SPEED_DIAL_GAP * (SPEED_DIAL_COLUMNS - 1)) / SPEED_DIAL_COLUMNS
@@ -426,7 +428,7 @@ internal fun HomeSpeedDial(
                         }
                     }
                 }
-                if (pageCount > 1) SpeedDialDots(pagerState.currentPage, pageCount)
+                if (showDots && pageCount > 1) SpeedDialDots(pagerState.currentPage, pageCount)
                 if (hintUnderDots) SpeedDialMoreHint(onScrollToFeed!!, Modifier.align(Alignment.CenterHorizontally))
             }
         }

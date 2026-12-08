@@ -83,6 +83,56 @@ export class LiveCounter extends DurableObject<Env> {
     return this.tracker.current();
   }
 
+  async registerUsername(username: string, deviceId: string): Promise<{ ok: boolean; status: number }> {
+    const clean = username.trim().replace(/^@/, "").toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(clean) || !deviceId.trim()) {
+      return { ok: false, status: 422 };
+    }
+    const existingOwner = await this.ctx.storage.get<string>(`user:${clean}`);
+    if (existingOwner && existingOwner !== deviceId) {
+      return { ok: false, status: 409 };
+    }
+    const previousName = await this.ctx.storage.get<string>(`device:${deviceId}`);
+    if (previousName && previousName !== clean) {
+      await this.ctx.storage.delete(`user:${previousName}`);
+    }
+    await this.ctx.storage.put(`user:${clean}`, deviceId);
+    await this.ctx.storage.put(`device:${deviceId}`, clean);
+    return { ok: true, status: 200 };
+  }
+
+  async searchUsernames(query: string): Promise<{ username: string; online: boolean }[]> {
+    const clean = query.trim().replace(/^@/, "").toLowerCase();
+    if (!clean) return [];
+    const entries = await this.ctx.storage.list<string>({ prefix: "user:" });
+    const matches: { username: string; online: boolean }[] = [];
+    for (const [key] of entries) {
+      const name = key.slice("user:".length);
+      if (name.includes(clean)) {
+        matches.push({ username: name, online: false });
+        if (matches.length >= 15) break;
+      }
+    }
+    return matches;
+  }
+
+  async sendJamInvite(fromUsername: string, toUsername: string, jamCode: string): Promise<boolean> {
+    const from = fromUsername.trim().replace(/^@/, "").toLowerCase();
+    const to = toUsername.trim().replace(/^@/, "").toLowerCase();
+    if (!from || !to || !jamCode.trim()) return false;
+    const key = `invites:${to}`;
+    const current = (await this.ctx.storage.get<{ from: string; jamCode: string; at: number }[]>(key)) ?? [];
+    const next = [{ from, jamCode: jamCode.trim(), at: Date.now() }, ...current].slice(0, 20);
+    await this.ctx.storage.put(key, next);
+    return true;
+  }
+
+  async listJamInvites(username: string): Promise<{ from: string; jamCode: string; at: number }[]> {
+    const clean = username.trim().replace(/^@/, "").toLowerCase();
+    if (!clean) return [];
+    return (await this.ctx.storage.get<{ from: string; jamCode: string; at: number }[]>(`invites:${clean}`)) ?? [];
+  }
+
   private sweep(now: number, force: boolean) {
     if (!force && now - this.sweptAt < SWEEP_MS) return;
     this.sweptAt = now;
@@ -168,6 +218,26 @@ export default {
         return json({ ok: true });
       case "POST /api/presence":
         return handlePresence(request, env);
+      case "POST /api/username/register": {
+        let body: { username?: string; deviceId?: string };
+        try { body = await request.json(); } catch { return error(400, "invalid_json", "Invalid JSON."); }
+        const res = await counter(env).registerUsername(body.username ?? "", body.deviceId ?? "");
+        return res.ok ? json({ ok: true }) : error(res.status, res.status === 409 ? "username_taken" : "invalid_username", "Cannot register username.");
+      }
+      case "GET /api/username/search": {
+        const q = new URL(request.url).searchParams.get("q") ?? "";
+        return json({ users: await counter(env).searchUsernames(q) });
+      }
+      case "POST /api/jam/invite": {
+        let body: { fromUsername?: string; toUsername?: string; jamCode?: string };
+        try { body = await request.json(); } catch { return error(400, "invalid_json", "Invalid JSON."); }
+        const ok = await counter(env).sendJamInvite(body.fromUsername ?? "", body.toUsername ?? "", body.jamCode ?? "");
+        return ok ? json({ ok: true }) : error(422, "invalid_invite", "Invalid Jam invite.");
+      }
+      case "GET /api/jam/invites": {
+        const u = new URL(request.url).searchParams.get("username") ?? "";
+        return json({ invites: await counter(env).listJamInvites(u) });
+      }
       // Public on purpose: a README badge or another site may read how many apps are open.
       case "GET /api/stats":
       case "GET /api/stats/live":

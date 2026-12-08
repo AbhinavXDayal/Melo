@@ -734,10 +734,19 @@ private fun AccountSettings(model: MeloModel, navController: NavHostController) 
     val discovery by model.discovery.collectAsStateWithLifecycle()
     val google by model.youTubeAccount.collectAsStateWithLifecycle()
     val spotifyProfile by model.spotifyAccountProfile.collectAsStateWithLifecycle()
+    val meloUsername by model.meloUsername.collectAsStateWithLifecycle()
     var confirmSpotify by remember { mutableStateOf(false) }
     var confirmGoogle by remember { mutableStateOf(false) }
+    var showUsernameDialog by remember { mutableStateOf(false) }
     SettingsScaffold(stringResource(R.string.settings_accounts_title), navController) {
         `in`.melo.presentation.components.MeloGroupedList {
+            SettingsItem(
+                title = stringResource(R.string.username_label),
+                subtitle = meloUsername?.let { "@$it" } ?: stringResource(R.string.username_helper),
+                leadingIcon = { Icon(MeloIcons.Person, null, tint = MaterialTheme.colorScheme.secondary) },
+                onClick = { showUsernameDialog = true },
+                trailingIcon = { SettingsChevron() },
+            )
             if (discovery.spotifyEnabled) SettingsAccountRow(
                 title = spotifyProfile?.displayName ?: stringResource(R.string.search_source_spotify),
                 subtitle = stringResource(R.string.search_source_spotify),
@@ -805,6 +814,11 @@ private fun AccountSettings(model: MeloModel, navController: NavHostController) 
         confirm = stringResource(R.string.google_disconnect_action),
         onConfirm = { model.disconnectGoogle() },
         onDismiss = { confirmGoogle = false },
+    )
+    if (showUsernameDialog) UsernamePickerDialog(
+        currentUsername = meloUsername,
+        onSave = { raw -> model.registerMeloUsername(raw) },
+        onDismiss = { showUsernameDialog = false },
     )
 }
 

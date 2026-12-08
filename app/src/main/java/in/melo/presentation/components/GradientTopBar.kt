@@ -170,6 +170,7 @@ fun HomeGradientTopBar(
     title: String? = null,
     /** Shows Melo's M as the page title instead of [title], which is then read out by screen readers. */
     markAsTitle: Boolean = false,
+    showHistoryAndMenu: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     var menuExpanded by remember { mutableStateOf(false) }
@@ -245,51 +246,53 @@ fun HomeGradientTopBar(
             modifier = Modifier.align(Alignment.CenterEnd).offset(y = statusBarInset / 2).zIndex(1f)
                 .padding(end = 16.dp),
         ) {
-            // While a newer Melo is waiting, its arrow takes the history button's place and brings
-            // the update back up; history is still a tap away on the speed dial.
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val updater = remember(context) { `in`.melo.update.AppUpdater.get(context) }
-            val pendingUpdate by updater.pendingRelease.collectAsState()
-            androidx.compose.animation.Crossfade(pendingUpdate != null, Modifier.tourAnchor(TourTarget.HISTORY), label = "historyOrUpdate") { update ->
-                if (update) {
-                    IconButton(onClick = { updater.reopen() }, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            MeloIcons.Downloaded,
-                            stringResource(R.string.update_available),
-                            tint = colors.primary,
-                        )
-                    }
-                } else {
-                    IconButton(onClick = onHistoryClick, modifier = Modifier.size(48.dp)) {
-                        Icon(MeloIcons.History, stringResource(R.string.history_title))
-                    }
-                }
-            }
-            Box(Modifier.tourAnchor(TourTarget.HOME_MENU)) {
-                IconButton(
-                    onClick = {
-                        if (settingsButtonDirect) onSettingsClick()
-                        else if (homeDialSettingsContent != null) dialSettingsExpanded = true
-                        else menuExpanded = true
-                    },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    if (settingsButtonDirect) {
-                        Icon(meloPainter(R.drawable.rounded_settings_24), stringResource(R.string.common_settings))
+            if (showHistoryAndMenu) {
+                // While a newer Melo is waiting, its arrow takes the history button's place and brings
+                // the update back up; history is still a tap away on the speed dial.
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val updater = remember(context) { `in`.melo.update.AppUpdater.get(context) }
+                val pendingUpdate by updater.pendingRelease.collectAsState()
+                androidx.compose.animation.Crossfade(pendingUpdate != null, Modifier.tourAnchor(TourTarget.HISTORY), label = "historyOrUpdate") { update ->
+                    if (update) {
+                        IconButton(onClick = { updater.reopen() }, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                MeloIcons.Downloaded,
+                                stringResource(R.string.update_available),
+                                tint = colors.primary,
+                            )
+                        }
                     } else {
-                        Icon(MeloIcons.MoreVert, stringResource(R.string.player_cd_more_options))
+                        IconButton(onClick = onHistoryClick, modifier = Modifier.size(48.dp)) {
+                            Icon(MeloIcons.History, stringResource(R.string.history_title))
+                        }
                     }
                 }
-                if (homeDialSettingsContent == null && !settingsButtonDirect) {
-                    MeloMenu(expanded = menuExpanded, onDismiss = { menuExpanded = false }) {
-                        MeloMenuItem(
-                            label = stringResource(R.string.common_settings),
-                            icon = { Icon(meloPainter(R.drawable.rounded_settings_24), contentDescription = null) },
-                            onClick = {
-                                menuExpanded = false
-                                onSettingsClick()
-                            },
-                        )
+                Box(Modifier.tourAnchor(TourTarget.HOME_MENU)) {
+                    IconButton(
+                        onClick = {
+                            if (settingsButtonDirect) onSettingsClick()
+                            else if (homeDialSettingsContent != null) dialSettingsExpanded = true
+                            else menuExpanded = true
+                        },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        if (settingsButtonDirect) {
+                            Icon(meloPainter(R.drawable.rounded_settings_24), stringResource(R.string.common_settings))
+                        } else {
+                            Icon(MeloIcons.MoreVert, stringResource(R.string.player_cd_more_options))
+                        }
+                    }
+                    if (homeDialSettingsContent == null && !settingsButtonDirect) {
+                        MeloMenu(expanded = menuExpanded, onDismiss = { menuExpanded = false }) {
+                            MeloMenuItem(
+                                label = stringResource(R.string.common_settings),
+                                icon = { Icon(meloPainter(R.drawable.rounded_settings_24), contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onSettingsClick()
+                                },
+                            )
+                        }
                     }
                 }
             }

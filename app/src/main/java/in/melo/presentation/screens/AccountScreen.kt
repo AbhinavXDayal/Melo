@@ -31,7 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -97,6 +100,8 @@ fun AccountScreen(model: MeloModel, account: AccountUi) {
                 Text(stringResource(R.string.melo_intro_sources),
                     style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                 Spacer(Modifier.height(MeloLayout.Space6))
+                UsernamePickerCard(model)
+                Spacer(Modifier.height(MeloLayout.Space4))
                 MeloCard(shape = MeloLayout.PanelShape, color = `in`.melo.presentation.components.pageCardColor(colors.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(MeloLayout.PageGutter)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -121,6 +126,79 @@ fun AccountScreen(model: MeloModel, account: AccountUi) {
                     style = MeloButtonStyle.Tonal,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun UsernamePickerCard(model: MeloModel) {
+    val colors = MaterialTheme.colorScheme
+    val savedUsername by model.meloUsername.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var input by remember(savedUsername) { mutableStateOf(savedUsername.orEmpty()) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val takenMsg = stringResource(R.string.username_taken)
+    val invalidMsg = stringResource(R.string.username_invalid)
+    val savedMsgFormat = stringResource(R.string.username_saved, "%1\$s")
+
+    MeloCard(
+        shape = MeloLayout.PanelShape,
+        color = `in`.melo.presentation.components.pageCardColor(colors.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(MeloLayout.PageGutter)) {
+            Text(
+                stringResource(R.string.username_label),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(MeloLayout.Space2))
+            OutlinedTextField(
+                value = input,
+                onValueChange = {
+                    input = it.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '_' }.take(20)
+                    statusText = null
+                    isError = false
+                },
+                placeholder = { Text(stringResource(R.string.username_hint)) },
+                supportingText = {
+                    Text(statusText ?: stringResource(R.string.username_helper))
+                },
+                isError = isError,
+                prefix = { Text("@") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(MeloLayout.Space2))
+            MeloButton(
+                text = stringResource(R.string.username_save),
+                onClick = {
+                    scope.launch {
+                        saving = true
+                        when (val res = model.registerMeloUsername(input)) {
+                            is `in`.melo.data.UsernameResult.Registered -> {
+                                isError = false
+                                statusText = savedMsgFormat.format(res.username)
+                            }
+                            `in`.melo.data.UsernameResult.Taken -> {
+                                isError = true
+                                statusText = takenMsg
+                            }
+                            `in`.melo.data.UsernameResult.Invalid -> {
+                                isError = true
+                                statusText = invalidMsg
+                            }
+                        }
+                        saving = false
+                    }
+                },
+                enabled = !saving && input.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                size = MeloButtonSize.Medium,
+                style = MeloButtonStyle.Tonal,
+            )
         }
     }
 }

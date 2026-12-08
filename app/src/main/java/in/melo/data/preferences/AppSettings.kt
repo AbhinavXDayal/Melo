@@ -69,8 +69,8 @@ data class AppSettings(
     val compactLists: Boolean = false,
     /** Home shelves: order, visibility, layout and size, as [HomeLayout] encodes them. Empty: defaults. */
     val homeShelves: String = "",
-    /** Source after pins on the Home Speed Dial: YouTube Music, Spotify, or combined listening history. */
-    val homeDialSource: String = DIAL_SOURCE_YOUTUBE,
+    /** Source after pins on the Home Speed Dial: Mix, YouTube Music, Spotify, or combined listening history. */
+    val homeDialSource: String = DIAL_SOURCE_MIX,
     /** Visible tile rows per Speed Dial page. */
     val homeDialRows: Int = 4,
     /** Whether the home Speed Dial is shown. */
@@ -87,8 +87,8 @@ data class AppSettings(
     val homeGradients: Boolean = true,
     /** Whether pinned dial tiles show their pin badge. */
     val homeDialPinIcon: Boolean = true,
-    /** Artwork rim style: plain, edge, or glass. */
-    val homeDialTileStyle: String = DIAL_TILE_STYLE_GLASS,
+    /** Artwork rim style: always plain. */
+    val homeDialTileStyle: String = DIAL_TILE_STYLE_PLAIN,
     val homeDialNewReleaseTags: Boolean = true,
     /** User order for Artist Dial cards, stored as a JSON string array. */
     val homeArtistDialOrder: String = "",
@@ -210,6 +210,7 @@ data class AppSettings(
         const val MINI_SWIPE_DISMISS = "dismiss"
         const val MINI_SWIPE_OFF = "off"
         const val YOUTUBE_COUNTRY_IN = "IN"
+        const val DIAL_SOURCE_MIX = "mix"
         const val DIAL_SOURCE_HISTORY = "history"
         const val DIAL_SOURCE_YOUTUBE = "youtube"
         const val DIAL_SOURCE_SPOTIFY = "spotify"
@@ -277,7 +278,7 @@ data class AppSettings(
                 compactLists = json.optBoolean("compactLists", d.compactLists),
                 homeShelves = json.optString("homeShelves", d.homeShelves),
                 homeDialSource = json.optString("homeDialSource", d.homeDialSource)
-                    .takeIf { it in setOf(DIAL_SOURCE_HISTORY, DIAL_SOURCE_YOUTUBE, DIAL_SOURCE_SPOTIFY) }
+                    .takeIf { it in setOf(DIAL_SOURCE_MIX, DIAL_SOURCE_HISTORY, DIAL_SOURCE_YOUTUBE, DIAL_SOURCE_SPOTIFY) }
                     ?: d.homeDialSource,
                 homeDialRows = json.optInt("homeDialRows", d.homeDialRows).coerceIn(3, 4),
                 homeSpeedDialEnabled = json.optBoolean("homeSpeedDialEnabled", d.homeSpeedDialEnabled),

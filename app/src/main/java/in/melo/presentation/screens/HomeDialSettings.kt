@@ -95,18 +95,6 @@ internal fun HomeDialSettingsMenuContent(
             DialSwitchRow(stringResource(R.string.home_dial_feeling_lucky), settings.homeLuckyTileEnabled) {
                 onSettingsChange { copy(homeLuckyTileEnabled = it) }
             }
-            Text(stringResource(R.string.home_dial_source), style = MaterialTheme.typography.titleSmall)
-            val dialSources = listOf(
-                AppSettings.DIAL_SOURCE_HISTORY to R.string.home_dial_source_history,
-                AppSettings.DIAL_SOURCE_YOUTUBE to R.string.home_dial_source_youtube,
-                AppSettings.DIAL_SOURCE_SPOTIFY to R.string.home_dial_source_spotify,
-            )
-            MeloSegmentedControl(
-                options = dialSources.map { stringResource(it.second) },
-                selectedIndex = dialSources.indexOfFirst { it.first == settings.homeDialSource },
-                onSelect = { index -> onSettingsChange { copy(homeDialSource = dialSources[index].first) } },
-                optionEnabled = { index -> dialSources[index].first != AppSettings.DIAL_SOURCE_SPOTIFY || spotifyConnected },
-            )
             Text(stringResource(R.string.home_dial_rows), style = MaterialTheme.typography.titleSmall)
             val rowChoices = listOf(3, 4)
             MeloSegmentedControl(
@@ -123,17 +111,6 @@ internal fun HomeDialSettingsMenuContent(
             DialSwitchRow(stringResource(R.string.home_dial_new_release_tags), settings.homeDialNewReleaseTags) {
                 onSettingsChange { copy(homeDialNewReleaseTags = it) }
             }
-            Text(stringResource(R.string.home_dial_tile_style), style = MaterialTheme.typography.titleSmall)
-            val tileStyles = listOf(
-                AppSettings.DIAL_TILE_STYLE_PLAIN to R.string.home_dial_tile_style_plain,
-                AppSettings.DIAL_TILE_STYLE_EDGE to R.string.home_dial_tile_style_edge,
-                AppSettings.DIAL_TILE_STYLE_GLASS to R.string.home_dial_tile_style_glass,
-            )
-            MeloSegmentedControl(
-                options = tileStyles.map { stringResource(it.second) },
-                selectedIndex = tileStyles.indexOfFirst { it.first == settings.homeDialTileStyle },
-                onSelect = { index -> onSettingsChange { copy(homeDialTileStyle = tileStyles[index].first) } },
-            )
         }
     }
 }

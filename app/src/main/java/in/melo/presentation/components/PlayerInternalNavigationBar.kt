@@ -81,10 +81,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal val NavBarContentHeight = 80.dp // Altura del contenido de la barra de navegación
-internal val NavBarCompactContentHeight = 64.dp
+internal val NavBarContentHeight = 64.dp // Altura del contenido de la barra de navegación
+internal val NavBarCompactContentHeight = 56.dp
 internal val NavBarContentHeightFullWidth = NavBarContentHeight // Altura del contenido de la barra de navegación en modo completo
-internal val FloatingNavBarCornerRadius = 32.dp
+internal val FloatingNavBarCornerRadius = 28.dp
 private val MainScreenBottomGradientExtraHeight = MiniPlayerHeight + MiniPlayerBottomSpacer + 8.dp
 // Some OEM freeform/floating-window modes can report a bottom inset close to the whole window height.
 internal val MaxNavigationBarBottomInset = 96.dp
@@ -326,13 +326,6 @@ private fun PlayerInternalNavigationItemsRow(
                     )
                 }
             }
-            val labelLambda: (@Composable () -> Unit)? = if (compactMode) {
-                null
-            } else {
-                remember(localizedLabel) {
-                    { Text(localizedLabel) }
-                }
-            }
             val onClickLambda: () -> Unit = remember(item.screen.route, navController, scope) {
                 click@{
                     if (!latestNavigationEnabled) {
@@ -387,9 +380,9 @@ private fun PlayerInternalNavigationItemsRow(
                 compactMode = compactMode,
                 icon = iconLambda,
                 selectedIcon = selectedIconLambda,
-                label = labelLambda,
+                label = null,
                 contentDescription = localizedLabel,
-                alwaysShowLabel = true,
+                alwaysShowLabel = false,
                 selectedIconColor = selectedColor,
                 unselectedIconColor = unselectedColor,
                 selectedTextColor = selectedColor,

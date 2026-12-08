@@ -530,6 +530,26 @@ object YouTubePages {
     internal fun moodPlaylists(mood: HomeMood): List<Music> = moodPlaylistShelves(mood)
         .flatMap(HomeMoodPlaylistShelf::playlists).distinctBy(Music::id)
 
+    /** Top 10 songs chart for [countryCode] ("ZZ" for Global, "IN" for India). */
+    internal fun topSongsChart(countryCode: String): List<Music> {
+        val chartTracks = runCatching {
+            val body = JSONObject()
+                .put("browseId", "FEmusic_charts")
+                .put("formData", JSONObject().put("selectedValues", JSONArray().put(countryCode)))
+            val shelves = browseShelves(YouTubeMusic.browseRequest("browse", body))
+            val songShelf = shelves.firstOrNull { shelf ->
+                shelf.title.contains("song", ignoreCase = true) && shelf.items.any { it.kind == MusicKind.Track }
+            } ?: shelves.firstOrNull { shelf -> shelf.items.any { it.kind == MusicKind.Track } }
+            songShelf?.items.orEmpty().filter { it.kind == MusicKind.Track }.take(10)
+        }.getOrDefault(emptyList())
+        if (chartTracks.isNotEmpty()) return chartTracks
+        val fallbackPlaylistId = if (countryCode == "IN") "PL4fGSI1pDJn403_jyutp7OGG34hbRbB1T"
+            else "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"
+        return runCatching {
+            YouTubeMusic.playlist(fallbackPlaylistId).tracks.filter { it.kind == MusicKind.Track }.take(10)
+        }.getOrDefault(emptyList())
+    }
+
     private fun headerWatchTarget(header: JSONObject, buttonName: String): YouTubeWatchTarget? {
         val button = header.optJSONObject(buttonName)?.optJSONObject("buttonRenderer") ?: return null
         val endpoint = button.optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint") ?: return null

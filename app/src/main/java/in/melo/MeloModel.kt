@@ -236,6 +236,9 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     val localTracks = mutableLocalTracks.asStateFlow()
     val localPlaylistStore = LocalPlaylistStore(app)
     val listeningHistory = `in`.melo.data.ListeningHistoryStore(app)
+    val jamDirectory = `in`.melo.data.JamDirectory(app)
+    val meloUsername = jamDirectory.username
+    suspend fun registerMeloUsername(raw: String) = jamDirectory.registerUsername(raw)
     val localPlaylists = localPlaylistStore.playlists
     fun refreshLocalTracks() { viewModelScope.launch { mutableLocalTracks.value = localLibrary.load() } }
     val pinnedStoreForBackup get() = pinnedStore
@@ -1104,6 +1107,12 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
                 lastOpenedArtist = item
                 preferences.edit { putString(KEY_LAST_OPEN_ARTIST, encodePins(listOf(item))) }
             }
+        }
+        if (item.id == DAILY_MIX_ID) {
+            val tracks = dailyMixTracks()
+            val detailItem = item.copy(imageUrl = tracks.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl ?: item.imageUrl)
+            mutableDetails.update { it + (item.id to DetailUi(CatalogDetail(detailItem, tracks, total = tracks.size))) }
+            return
         }
         if (item.isLocalPlaylist) { installLocalPlaylist(item.id); return }
         if (item.id.startsWith(YTM_PLAYLIST_PREFIX)) { loadYouTubePlaylist(item, refresh || more); return }
@@ -2285,7 +2294,46 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     }
     fun lyricsSource(): SpotifyLyricsSource? = lyrics
     fun showMessage(text: String) { mutableMessage.value = text }
+    fun dailyMixTracks(): List<Music> {
+        val historyEntries = listeningHistory.entries.value
+        val counts = historyEntries.groupingBy { it.track.id }.eachCount()
+        val frequent = historyEntries
+            .asSequence()
+            .map { it.track }
+            .filter { it.kind == MusicKind.Track }
+            .distinctBy(Music::id)
+            .sortedByDescending { counts[it.id] ?: 0 }
+            .toList()
+        val favIds = savedIds.value
+        val favoured = buildList {
+            addAll(mutableLibrary.value.content?.savedTracks.orEmpty())
+            addAll(historyEntries.asSequence().map { it.track }.filter { it.id in favIds })
+            addAll(recent.value.filter { it.id in favIds })
+        }.filter { it.kind == MusicKind.Track }.distinctBy(Music::id)
+        return buildList {
+            val maxSize = maxOf(frequent.size, favoured.size)
+            for (i in 0 until maxSize) {
+                if (i < frequent.size) add(frequent[i])
+                if (i < favoured.size) add(favoured[i])
+            }
+            addAll(recent.value.filter { it.kind == MusicKind.Track })
+            addAll(homeRecommendations.value.youtubeRecent.filter { it.kind == MusicKind.Track })
+        }.distinctBy(Music::id).take(30)
+    }
+
+    fun dailyMixItem(): Music {
+        val tracks = dailyMixTracks()
+        return Music(
+            id = DAILY_MIX_ID,
+            title = app.getString(`in`.melo.R.string.home_daily_mix),
+            subtitle = app.getString(`in`.melo.R.string.home_daily_mix_subtitle),
+            kind = MusicKind.Playlist,
+            imageUrl = tracks.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl,
+        )
+    }
+
     suspend fun tracksOf(item: Music): List<Music> { return when {
+        item.id == DAILY_MIX_ID -> dailyMixTracks()
         item.id == LIKED_SONGS -> {
             if (online.value) collections?.let { completeSavedTracks(it) }
             mutableLibrary.value.content?.savedTracks.orEmpty()
@@ -2951,6 +2999,7 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        const val DAILY_MIX_ID = "melo:daily-mix"
         const val LIKED_SONGS = "spotify:collection:tracks"
         private const val PODCAST_FEED_TTL_MS = 6L * 60 * 60 * 1000
         private const val YOUTUBE_PAGE_TTL_MS = 24L * 60 * 60 * 1000
