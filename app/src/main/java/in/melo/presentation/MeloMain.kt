@@ -164,7 +164,7 @@ fun MeloMain(model: MeloModel, pendingSharedLink: String? = null, onSharedLinkHa
     var isSearchBarActive by remember { mutableStateOf(false) }
     val routesWithHiddenNavigationBar = remember {
         setOf(Screen.Settings.route, Screen.Equalizer.route, Screen.SettingsCategory.route, Screen.PlaylistDetail.route, Screen.AlbumDetail.route,
-            Screen.ArtistDetail.route, Screen.PodcastDetail.route, Screen.Convert.route, Screen.GoogleSignIn.route, Screen.DiscordLogin.route)
+            Screen.ArtistDetail.route, Screen.PodcastDetail.route, Screen.Convert.route, Screen.GoogleSignIn.route, Screen.AmazonSignIn.route, Screen.DiscordLogin.route)
     }
     val shouldHideNavigationBar by remember(currentRoute, isSearchBarActive) {
         derivedStateOf {
@@ -242,7 +242,7 @@ fun MeloMain(model: MeloModel, pendingSharedLink: String? = null, onSharedLinkHa
     val surfaceStyle = `in`.melo.ui.glass.LocalMeloSurface.current.style
     // A sign-in page is a WebView: recorded into the glass layers, its surface is drawn twice and
     // blinks every other frame. Nothing on those pages is glass, so the recording pauses there.
-    val onWebPage = currentRoute == Screen.GoogleSignIn.route || currentRoute == Screen.DiscordLogin.route
+    val onWebPage = currentRoute == Screen.GoogleSignIn.route || currentRoute == Screen.AmazonSignIn.route || currentRoute == Screen.DiscordLogin.route
     val recordBackdrop = surfaceStyle != `in`.melo.ui.glass.MeloSurfaceStyle.SOLID && `in`.melo.ui.glass.isGlassSupported() &&
         !onWebPage
     // The colour background: soft blobs in the playing song's colour (the colour of the chosen

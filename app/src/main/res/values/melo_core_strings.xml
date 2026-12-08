@@ -157,6 +157,17 @@
     <string name="library_stats_plays">Tracks played</string>
     <string name="library_stats_top_artist">Top artist</string>
     <string name="library_stats_minutes">Min listened</string>
+    <string name="search_source_amazon_music">Amazon Music</string>
+    <string name="amazon_connect_title">Connect Amazon Music</string>
+    <string name="amazon_connect_subtitle">Sign in to link your Amazon Music account</string>
+    <string name="amazon_signin_title">Sign in to Amazon Music</string>
+    <string name="amazon_signin_checking">Connecting Amazon Music…</string>
+    <string name="amazon_signin_use_account">Use this Amazon Music account</string>
+    <string name="amazon_signin_failed">Could not verify Amazon Music sign-in. Please try again.</string>
+    <string name="amazon_disconnect_title">Disconnect Amazon Music</string>
+    <string name="amazon_disconnect_confirm">Disconnect Amazon Music?</string>
+    <string name="amazon_disconnect_subtitle">Your Amazon Music session will be removed from this device.</string>
+    <string name="amazon_disconnect_action">Disconnect</string>
     <string name="home_dial_rows">Rows per page</string>
     <string name="home_dial_rows_value">%1$d rows</string>
     <string name="home_dial_grid_value">3 × %1$d</string>

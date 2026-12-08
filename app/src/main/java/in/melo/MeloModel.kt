@@ -61,6 +61,8 @@ import `in`.melo.data.SpotifyTransport
 import `in`.melo.data.youtube.YTM_PLAYLIST_PREFIX
 import `in`.melo.data.youtube.YTM_TRACK_PREFIX
 import `in`.melo.data.youtube.isYouTubeTrack
+import `in`.melo.data.amazon.AmazonMusicAccount
+import `in`.melo.data.amazon.AmazonMusicAccountInfo
 import `in`.melo.data.youtube.YouTubeAccount
 import `in`.melo.data.youtube.YouTubeAccountInfo
 import `in`.melo.data.youtube.YouTubeAccountPlaylist
@@ -382,6 +384,7 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     // YouTube Music account ----------------------------------------------------------------------
 
     val youTubeAccount = YouTubeAccount.info
+    val amazonAccount = AmazonMusicAccount.info
     private val mutableYouTubePlaylists = MutableStateFlow(decodePins(preferences.getString(KEY_YOUTUBE_PLAYLISTS, null)))
     /** The Google account's YouTube Music playlists, as last read; kept on the device between starts. */
     val youTubePlaylists = mutableYouTubePlaylists.asStateFlow()
@@ -410,6 +413,17 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
         runCatching { android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() } }
         refreshYouTubeLibrary()
         loadPodcastFeed(force = true)
+        return info
+    }
+
+    fun disconnectAmazonMusic() {
+        AmazonMusicAccount.clear()
+        runCatching { android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() } }
+    }
+
+    fun connectAmazonMusic(cookie: String, displayName: String, marketplace: String): AmazonMusicAccountInfo {
+        val info = AmazonMusicAccount.connect(cookie, displayName, marketplace)
+        runCatching { android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() } }
         return info
     }
 

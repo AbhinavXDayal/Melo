@@ -733,10 +733,12 @@ private fun AccountSettings(model: MeloModel, navController: NavHostController) 
     val context = LocalContext.current
     val discovery by model.discovery.collectAsStateWithLifecycle()
     val google by model.youTubeAccount.collectAsStateWithLifecycle()
+    val amazon by model.amazonAccount.collectAsStateWithLifecycle()
     val spotifyProfile by model.spotifyAccountProfile.collectAsStateWithLifecycle()
     val meloUsername by model.meloUsername.collectAsStateWithLifecycle()
     var confirmSpotify by remember { mutableStateOf(false) }
     var confirmGoogle by remember { mutableStateOf(false) }
+    var confirmAmazon by remember { mutableStateOf(false) }
     var showUsernameDialog by remember { mutableStateOf(false) }
     SettingsScaffold(stringResource(R.string.settings_accounts_title), navController) {
         `in`.melo.presentation.components.MeloGroupedList {
@@ -774,6 +776,20 @@ private fun AccountSettings(model: MeloModel, navController: NavHostController) 
                 onClick = { navController.navigateSafely(Screen.GoogleSignIn.route) },
                 trailingIcon = { SettingsChevron() },
             )
+            val amazonAccount = amazon
+            if (amazonAccount != null) SettingsAccountRow(
+                title = amazonAccount.name,
+                subtitle = stringResource(R.string.search_source_amazon_music),
+                picture = { AccountPicture(null) },
+                onClick = null,
+                trailing = { Icon(meloPainter(R.drawable.ic_source_amazon_music), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            ) else SettingsItem(
+                title = stringResource(R.string.amazon_connect_title),
+                subtitle = stringResource(R.string.amazon_connect_subtitle),
+                leadingIcon = { Icon(meloPainter(R.drawable.ic_source_amazon_music), null, tint = MaterialTheme.colorScheme.secondary) },
+                onClick = { navController.navigateSafely(Screen.AmazonSignIn.route) },
+                trailingIcon = { SettingsChevron() },
+            )
         }
         SettingsSection(title = stringResource(R.string.settings_section_links), footer = stringResource(R.string.settings_spotify_links_subtitle)) {
             SettingsItem(
@@ -796,9 +812,10 @@ private fun AccountSettings(model: MeloModel, navController: NavHostController) 
                 trailingIcon = { SettingsChevron() },
             )
         }
-        if (discovery.spotifyEnabled || google != null) `in`.melo.presentation.components.MeloGroupedList {
+        if (discovery.spotifyEnabled || google != null || amazon != null) `in`.melo.presentation.components.MeloGroupedList {
             if (discovery.spotifyEnabled) SettingsDestructiveRow(stringResource(R.string.settings_logout_spotify)) { confirmSpotify = true }
             if (google != null) SettingsDestructiveRow(stringResource(R.string.google_disconnect_title)) { confirmGoogle = true }
+            if (amazon != null) SettingsDestructiveRow(stringResource(R.string.amazon_disconnect_title)) { confirmAmazon = true }
         }
     }
     if (confirmSpotify) SettingsConfirmDialog(
@@ -814,6 +831,13 @@ private fun AccountSettings(model: MeloModel, navController: NavHostController) 
         confirm = stringResource(R.string.google_disconnect_action),
         onConfirm = { model.disconnectGoogle() },
         onDismiss = { confirmGoogle = false },
+    )
+    if (confirmAmazon) SettingsConfirmDialog(
+        title = stringResource(R.string.amazon_disconnect_confirm),
+        text = stringResource(R.string.amazon_disconnect_subtitle),
+        confirm = stringResource(R.string.amazon_disconnect_action),
+        onConfirm = { model.disconnectAmazonMusic() },
+        onDismiss = { confirmAmazon = false },
     )
     if (showUsernameDialog) UsernamePickerDialog(
         currentUsername = meloUsername,
