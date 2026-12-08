@@ -31,6 +31,10 @@ android {
     namespace = "in.melo"
     compileSdk = 37
 
+    base {
+        archivesName.set("Melo")
+    }
+
     defaultConfig {
         // A separate installation keeps the regular account and downloads intact during device tests.
         applicationId = providers.gradleProperty("meloTestApplicationId").getOrElse("in.melo")

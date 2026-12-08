@@ -64,7 +64,7 @@ enum class AppIcon(
 
     companion object {
         /** The icon in the manifest that's on until another is chosen. */
-        val Default = MINT
+        val Default = AMETHYST
 
         private val live = MutableStateFlow<AppIcon?>(null)
 
