@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import `in`.melo.presentation.components.MeloButton
@@ -39,6 +41,7 @@ import `in`.melo.utils.formatSongCount
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -98,10 +101,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.ime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import `in`.melo.R
 import `in`.melo.MeloModel
+import `in`.melo.data.HistoryEntry
 import `in`.melo.data.HomeLibrary
 import `in`.melo.data.LocalLibrary
 import `in`.melo.data.Music
@@ -191,7 +198,12 @@ private fun List<Music>.matchingLibrarySearch(query: String): List<Music> =
 fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingValues: PaddingValues) {
     val ui = model.ui
     val library by model.library.collectAsStateWithLifecycle()
+    val recent by model.recent.collectAsStateWithLifecycle()
+    val recordedHistory by model.listeningHistory.entries.collectAsStateWithLifecycle()
     val stable by ui.stablePlayerState.collectAsStateWithLifecycle()
+    LaunchedEffect(model) {
+        withContext(Dispatchers.IO) { model.listeningHistory.load() }
+    }
     val discovery by model.discovery.collectAsStateWithLifecycle()
     val youTubeAccount by model.youTubeAccount.collectAsStateWithLifecycle()
     val spotifyProfile by model.spotifyAccountProfile.collectAsStateWithLifecycle()
@@ -449,7 +461,15 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                             Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                                         )
                                     } else when (tab) {
-                                        LibraryTabId.PLAYLISTS -> PlaylistsTab(filteredPlaylists, bottomPadding, open, pin)
+                                        LibraryTabId.PLAYLISTS -> PlaylistsTab(
+                                            playlists = filteredPlaylists,
+                                            recent = recent,
+                                            recordedHistory = recordedHistory,
+                                            ui = ui,
+                                            bottom = bottomPadding,
+                                            open = open,
+                                            onLongPress = pin,
+                                        )
                                         LibraryTabId.LIKED -> LikedTab(model, ui, navController, content, bottomPadding, searchQuery)
                                         LibraryTabId.ALBUMS -> AlbumsTab(filteredAlbums, albumsAsList, ui, bottomPadding, open, pin)
                                         LibraryTabId.ARTISTS -> ArtistsTab(filteredArtists, bottomPadding, open, pin)
@@ -525,7 +545,40 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
 }
 
 @Composable
-private fun PlaylistsTab(playlists: List<Music>, bottom: Dp, open: (Music) -> Unit, onLongPress: (Music) -> Unit) {
+private fun PlaylistsTab(
+    playlists: List<Music>,
+    recent: List<Music>,
+    recordedHistory: List<HistoryEntry>,
+    ui: PlayerViewModel,
+    bottom: Dp,
+    open: (Music) -> Unit,
+    onLongPress: (Music) -> Unit,
+) {
+    val recentTracks = remember(recent, recordedHistory) {
+        (recent + recordedHistory.map { it.track })
+            .distinctBy { it.id }
+            .take(15)
+    }
+    val recentTitle = stringResource(R.string.library_recently_played)
+    val recentSongs = remember(recentTracks) { recentTracks.map { it.toSong() } }
+    val totalMs = remember(recordedHistory) {
+        recordedHistory.sumOf { it.track.durationMs.toLong().coerceAtLeast(30_000L) }
+    }
+    val hoursText = remember(totalMs) {
+        val hours = totalMs / 3_600_000.0
+        String.format(Locale.getDefault(), "%.1f h", hours)
+    }
+    val topArtist = remember(recordedHistory) {
+        recordedHistory
+            .mapNotNull { entry ->
+                entry.track.subtitle.substringBefore(",").trim().takeIf { it.isNotEmpty() }
+            }
+            .groupingBy { it }
+            .eachCount()
+            .maxByOrNull { it.value }
+            ?.key ?: "—"
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         modifier = Modifier.fillMaxSize(),
@@ -576,6 +629,136 @@ private fun PlaylistsTab(playlists: List<Music>, bottom: Dp, open: (Music) -> Un
                 }
             }
         }
+
+        if (recentTracks.isNotEmpty()) {
+            item(key = "library_recently_played", span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                ) {
+                    Text(
+                        text = recentTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(recentTracks, key = { "recent_${it.id}" }) { track ->
+                            Column(
+                                modifier = Modifier
+                                    .width(104.dp)
+                                    .clip(MeloLayout.ArtworkShape)
+                                    .clickable(role = Role.Button) {
+                                        ui.playSongs(recentSongs, track.toSong(), recentTitle)
+                                    },
+                            ) {
+                                SmartImage(
+                                    model = track.imageUrl,
+                                    contentDescription = track.title,
+                                    modifier = Modifier
+                                        .size(104.dp)
+                                        .clip(MeloLayout.ArtworkShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                    shape = MeloLayout.ArtworkShape,
+                                    targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = track.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (track.subtitle.isNotBlank()) {
+                                    Text(
+                                        text = track.subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "library_listening_stats", span = { GridItemSpan(maxLineSpan) }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.library_listening_stats),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LibraryStatCard(
+                        value = hoursText,
+                        label = stringResource(R.string.library_stats_hours),
+                        modifier = Modifier.weight(1f),
+                    )
+                    LibraryStatCard(
+                        value = recordedHistory.size.toString(),
+                        label = stringResource(R.string.library_stats_plays),
+                        modifier = Modifier.weight(1f),
+                    )
+                    LibraryStatCard(
+                        value = topArtist,
+                        label = stringResource(R.string.library_stats_top_artist),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryStatCard(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

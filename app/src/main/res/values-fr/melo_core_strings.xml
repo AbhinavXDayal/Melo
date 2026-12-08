@@ -151,6 +151,12 @@
     <string name="jam_invite_button">Inviter</string>
     <string name="jam_invited_message">@%1$s invité au Jam (%2$s)</string>
     <string name="jam_pick_username_first">Choisissez d’abord un @utilisateur unique</string>
+    <string name="library_recently_played">Écoutés récemment</string>
+    <string name="library_listening_stats">Statistiques d’écoute</string>
+    <string name="library_stats_hours">Heures d’écoute</string>
+    <string name="library_stats_plays">Titres écoutés</string>
+    <string name="library_stats_top_artist">Artiste préféré</string>
+    <string name="library_stats_minutes">Min d’écoute</string>
     <string name="home_dial_rows">Lignes par page</string>
     <string name="home_dial_rows_value">%1$d lignes</string>
     <string name="home_dial_grid_value">3 × %1$d</string>
