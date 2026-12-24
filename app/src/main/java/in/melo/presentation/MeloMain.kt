@@ -243,8 +243,11 @@ fun MeloMain(model: MeloModel, pendingSharedLink: String? = null, onSharedLinkHa
     // A sign-in page is a WebView: recorded into the glass layers, its surface is drawn twice and
     // blinks every other frame. Nothing on those pages is glass, so the recording pauses there.
     val onWebPage = currentRoute == Screen.GoogleSignIn.route || currentRoute == Screen.AmazonSignIn.route || currentRoute == Screen.DiscordLogin.route
+    val isPlayerOpenOrExpanding by remember {
+        derivedStateOf { playerViewModel.playerContentExpansionFraction.value > 0.01f }
+    }
     val recordBackdrop = surfaceStyle != `in`.melo.ui.glass.MeloSurfaceStyle.SOLID && `in`.melo.ui.glass.isGlassSupported() &&
-        !onWebPage
+        !onWebPage && !isPlayerOpenOrExpanding
     // The colour background: soft blobs in the playing song's colour (the colour of the chosen
     // app icon with nothing playing, first launch included) behind every page, inside the layer the glass bars sample,
     // so the bars pick the colour up too. The selected tab takes the same colour.

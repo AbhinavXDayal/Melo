@@ -485,8 +485,14 @@ fun UnifiedPlayerSheetV2(
     // the growing player and read as a second edge across its top.
     val pillUntil = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) 0.12f else 0.2f
     fun playerFill(open: Float) = ((open - 0.06f) / pillUntil).coerceIn(0f, 1f)
-    val playerFullyOpen by remember(pillUntil) {
-        derivedStateOf { playerFill(playerContentExpansionFraction.value) >= 1f }
+    val showMiniGlass by remember(miniGlass, currentSheetContentState, isDragging) {
+        derivedStateOf {
+            miniGlass &&
+                currentSheetContentState == PlayerSheetState.COLLAPSED &&
+                !isDragging &&
+                !playerContentExpansionFraction.isRunning &&
+                playerContentExpansionFraction.value <= 0.02f
+        }
     }
     val visualCardShadowElevation by remember(showQueueSheet, miniReadyAlpha, isDragging) {
         derivedStateOf {
@@ -618,17 +624,17 @@ fun UnifiedPlayerSheetV2(
                                 shape = sheetInteractionState.playerShadowShape,
                                 clip = false
                             )
-                            // The glass and its rim belong to the mini card; once the player's fill has
-                            // covered it they go, so no band or line is left along the player's edges.
+                            // The glass and its rim belong to the static mini card only; disabling real-time
+                            // backdrop blur during drag/animation keeps the expand transition smooth.
                             .then(
-                                if (miniGlass && !playerFullyOpen) Modifier.meloGlass(sheetInteractionState.playerShadowShape)
+                                if (showMiniGlass) Modifier.meloGlass(sheetInteractionState.playerShadowShape)
                                 else Modifier
                             )
                             .drawBehind {
                                 val open = playerFill(playerContentExpansionFraction.value)
                                 val outline = sheetInteractionState.playerShadowShape
                                     .createOutline(size, layoutDirection, this)
-                                if (miniGlass) drawOutline(outline, playerAreaBackground, alpha = open)
+                                if (showMiniGlass) drawOutline(outline, playerAreaBackground, alpha = open)
                                 else drawOutline(outline, androidx.compose.ui.graphics.lerp(miniCardColor, playerAreaBackground, open))
                                 if (open < 1f) drawOutline(
                                     outline, miniCardHairline, alpha = 1f - open,
