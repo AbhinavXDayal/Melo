@@ -208,9 +208,9 @@ fun UnifiedPlayerSheetV2(
     val reducedMotion = `in`.melo.presentation.utils.rememberReducedMotion()
     val sheetAnimationSpec = remember(reducedMotion) {
         if (reducedMotion) androidx.compose.animation.core.snap<Float>()
-        // The player spring: critically damped, snappy stiffness, carrying the finger's
-        // speed, so the sheet settles without a timed curve's start and stop or any bounce.
-        else androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = 340f)
+        // The player spring: critically damped, smooth stiffness, carrying the finger's
+        // speed, so the sheet glides open/closed without bounce or interruption.
+        else androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = 220f)
     }
     val sheetAnimationMutex = remember { MutatorMutex() }
     val sheetExpandedTargetY = 0f
@@ -291,7 +291,11 @@ fun UnifiedPlayerSheetV2(
         // new anchor in the sheet's own scope, since this effect (and anything it runs) is
         // cancelled at the next move, which used to leave the player stopped short of the top.
         if (sheetMotionController.isAnimating) {
-            scope.launch { animatePlayerSheet(targetExpanded = sheetTargetExpanded) }
+            // Only re-target if collapsing toward the moving collapsed anchor; when expanding
+            // to expandedY (0f), restarting would cancel the spring and reset velocity to 0.
+            if (!sheetTargetExpanded) {
+                scope.launch { animatePlayerSheet(targetExpanded = false) }
+            }
         } else {
             sheetMotionController.syncToExpansion(sheetCollapsedTargetY)
         }
