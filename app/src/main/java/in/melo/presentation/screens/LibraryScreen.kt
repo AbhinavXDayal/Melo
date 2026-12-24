@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -470,6 +471,7 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                             bottom = bottomPadding,
                                             open = open,
                                             onLongPress = pin,
+                                            onOpenHistory = { navController.navigateSafely(Screen.History.route) },
                                         )
                                         LibraryTabId.LIKED -> LikedTab(model, ui, navController, content, bottomPadding, searchQuery)
                                         LibraryTabId.ALBUMS -> AlbumsTab(filteredAlbums, albumsAsList, ui, bottomPadding, open, pin)
@@ -554,6 +556,7 @@ private fun PlaylistsTab(
     bottom: Dp,
     open: (Music) -> Unit,
     onLongPress: (Music) -> Unit,
+    onOpenHistory: () -> Unit,
 ) {
     val recentTracks = remember(recent, recordedHistory) {
         (recent + recordedHistory.map { it.track })
@@ -580,69 +583,95 @@ private fun PlaylistsTab(
             ?.key ?: "—"
     }
 
-    val gridRows = remember(playlists) { playlists.chunked(3) }
+    val columns = when {
+        playlists.size <= 6 -> 3
+        playlists.size <= 12 -> 4
+        else -> 5
+    }
+    val gridRows = remember(playlists, columns) { playlists.chunked(columns) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(start = MeloLayout.Space4, end = MeloLayout.Space4, top = 4.dp, bottom = bottom),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
         ) {
-            gridRows.forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    rowItems.forEach { item ->
-                        val playlist = item.toPlaylist()
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(MeloLayout.ArtworkShape)
-                                .combinedClickable(
-                                    role = Role.Button,
-                                    onClick = { open(item) },
-                                    onLongClick = { onLongPress(item) },
-                                ),
-                        ) {
-                            SmartImage(
-                                model = item.imageUrl,
-                                contentDescription = playlist.name,
+            val rowCount = gridRows.size.coerceAtLeast(1)
+            val rowSpacing = 6.dp
+            val colSpacing = 8.dp
+            val labelHeight = 18.dp
+            val maxArtByHeight = ((maxHeight - rowSpacing * (rowCount - 1)) / rowCount - labelHeight).coerceAtLeast(36.dp)
+            val maxArtByWidth = ((maxWidth - colSpacing * (columns - 1)) / columns).coerceAtLeast(36.dp)
+            val artSize = minOf(maxArtByHeight, maxArtByWidth)
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(rowSpacing),
+            ) {
+                gridRows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(colSpacing),
+                    ) {
+                        rowItems.forEach { item ->
+                            val playlist = item.toPlaylist()
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
+                                    .weight(1f)
                                     .clip(MeloLayout.ArtworkShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                shape = MeloLayout.ArtworkShape,
-                                targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = playlist.name,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                                    .combinedClickable(
+                                        role = Role.Button,
+                                        onClick = { open(item) },
+                                        onLongClick = { onLongPress(item) },
+                                    ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                SmartImage(
+                                    model = item.imageUrl,
+                                    contentDescription = playlist.name,
+                                    modifier = Modifier
+                                        .size(artSize)
+                                        .clip(MeloLayout.ArtworkShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                    shape = MeloLayout.ArtworkShape,
+                                    targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = playlist.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                    }
-                    repeat(3 - rowItems.size) {
-                        Spacer(Modifier.weight(1f))
+                        repeat(columns - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
         }
 
-        if (recentTracks.isNotEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onOpenHistory)
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = recentTitle,
@@ -650,6 +679,14 @@ private fun PlaylistsTab(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                Icon(
+                    imageVector = MeloIcons.KeyboardArrowRight,
+                    contentDescription = recentTitle,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (recentTracks.isNotEmpty()) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -657,7 +694,7 @@ private fun PlaylistsTab(
                         val pillShape = RoundedCornerShape(12.dp)
                         Row(
                             modifier = Modifier
-                                .height(46.dp)
+                                .height(44.dp)
                                 .clip(pillShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), pillShape)
@@ -672,14 +709,14 @@ private fun PlaylistsTab(
                                 model = track.imageUrl,
                                 contentDescription = track.title,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(32.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                                 shape = RoundedCornerShape(8.dp),
                                 targetSize = `in`.melo.presentation.components.SmartImageListTargetSize,
                             )
                             Column(
-                                modifier = Modifier.width(108.dp),
+                                modifier = Modifier.width(104.dp),
                                 verticalArrangement = Arrangement.Center,
                             ) {
                                 Text(

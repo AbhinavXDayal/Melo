@@ -21,7 +21,9 @@
 
     <application
         android:name=".MeloApplication"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:localeConfig="@xml/locales_config"
         android:icon="@mipmap/ic_launcher_amethyst"
         android:roundIcon="@mipmap/ic_launcher_amethyst"

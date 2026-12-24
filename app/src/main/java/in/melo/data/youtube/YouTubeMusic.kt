@@ -484,7 +484,8 @@ private fun pageType(run: JSONObject): String? = run.optJSONObject("navigationEn
     ?.optString("pageType")
 
 /** "233M plays", "15M views": a row's audience, never its artist. */
-private val COUNT_TEXT = Regex("^[\\d.,]+[KMB]? (?:plays|views)$")
+/** A play, view or like count ("1.2M views", "229K likes"), never a name. */
+private val COUNT_TEXT = Regex("^[\\d.,]+[KMB]?\\s+(?:plays|views|likes?)$", RegexOption.IGNORE_CASE)
 
 internal fun durationMs(text: String): Int = text.split(':').fold(0) { total, part -> total * 60 + (part.toIntOrNull() ?: 0) } * 1000
 

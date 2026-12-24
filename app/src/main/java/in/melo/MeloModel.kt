@@ -1254,7 +1254,11 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
                 val resolved = item.copy(
                     title = public.name.ifBlank { item.title },
                     imageUrl = public.imageUrl ?: `in`.melo.data.playlistMosaic(public.tracks),
-                    subtitle = if (item.kind == MusicKind.Playlist) `in`.melo.utils.formatSongCount(public.tracks.size) else item.subtitle,
+                    subtitle = when (item.kind) {
+                        MusicKind.Playlist -> `in`.melo.utils.formatSongCount(public.tracks.size)
+                        MusicKind.Album -> public.subtitle.ifBlank { item.subtitle }
+                        else -> item.subtitle
+                    },
                 )
                 if (public.tracks.isEmpty() && item.kind != MusicKind.Artist) {
                     throw java.io.IOException(app.getString(`in`.melo.R.string.spotify_link_unavailable))

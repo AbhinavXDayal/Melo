@@ -176,6 +176,25 @@ class MultiServiceTest {
         assertEquals(large, content.tracks.single().imageUrl)
     }
 
+    @Test fun spotifyAlbumEmbedUsesVisualIdentityForTheCoverAndItsTracks() {
+        val large = "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273large"
+        val entity = JSONObject().put("name", "WASF").put("subtitle", "EMP1RE")
+            .put("uri", "spotify:album:3mHzoi8g9JpPMGNR9jhHY5")
+            .put("visualIdentity", JSONObject().put("image", org.json.JSONArray()
+                .put(JSONObject().put("url", large).put("maxWidth", 640).put("maxHeight", 640))))
+            .put("trackList", org.json.JSONArray().put(JSONObject()
+                .put("uri", "spotify:track:4uLU6hMCjMI75M1A2tKUQC").put("title", "REWIND").put("subtitle", "EMP1RE").put("duration", 207000)))
+        val data = JSONObject().put("props", JSONObject().put("pageProps", JSONObject().put("state", JSONObject().put("data",
+            JSONObject().put("entity", entity)))))
+        val html = """<html><script id="__NEXT_DATA__" type="application/json">$data</script></html>"""
+        val album = checkNotNull(SpotifyPublicPlaylist.parse(html, "album"))
+        assertEquals(large, album.imageUrl)
+        assertEquals("EMP1RE", album.subtitle)
+        assertEquals(large, album.tracks.single().imageUrl)
+        // A playlist's rows keep only their own art.
+        assertNull(checkNotNull(SpotifyPublicPlaylist.parse(html)).tracks.single().imageUrl)
+    }
+
     // InnerTube parsing --------------------------------------------------------------------------
 
     private fun run(text: String, pageType: String? = null) = JSONObject().put("text", text).apply {
