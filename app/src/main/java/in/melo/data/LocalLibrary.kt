@@ -274,7 +274,13 @@ class LocalPlaylistStore(context: Context) {
     /** A picture chosen by the user, copied into the app's files; null goes back to the track covers. */
     fun setCover(id: String, cover: String?) = change(id) { it.copy(cover = cover) }
     fun delete(id: String) = write(mutable.value.filterNot { it.id == id })
-    fun add(id: String, tracks: List<Music>) = change(id) { it.copy(tracks = it.tracks + tracks) }
+    fun add(id: String, tracks: List<Music>): Boolean {
+        val existing = get(id)?.tracks?.mapTo(HashSet()) { it.id } ?: return false
+        val fresh = tracks.filter { it.id !in existing }
+        if (fresh.isEmpty()) return false
+        change(id) { it.copy(tracks = it.tracks + fresh) }
+        return true
+    }
     fun removeAt(id: String, index: Int) = change(id) { playlist ->
         playlist.copy(tracks = playlist.tracks.filterIndexed { position, _ -> position != index })
     }

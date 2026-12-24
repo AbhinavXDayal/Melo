@@ -168,6 +168,7 @@
     <string name="amazon_disconnect_confirm">Disconnect Amazon Music?</string>
     <string name="amazon_disconnect_subtitle">Your Amazon Music session will be removed from this device.</string>
     <string name="amazon_disconnect_action">Disconnect</string>
+    <string name="playlist_already_added">Already in this playlist</string>
     <string name="home_dial_rows">Rows per page</string>
     <string name="home_dial_rows_value">%1$d rows</string>
     <string name="home_dial_grid_value">3 × %1$d</string>

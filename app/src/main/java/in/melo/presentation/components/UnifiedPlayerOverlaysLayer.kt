@@ -13,7 +13,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -54,7 +53,6 @@ internal fun UnifiedPlayerQueueLayer(
     queueSheetOffset: Animatable<Float, AnimationVector1D>,
     queueSheetHeightPx: Float,
     onQueueSheetHeightPxChange: (Float) -> Unit,
-    configurationResetKey: Any,
     playerViewModel: PlayerViewModel,
     currentPlaybackQueue: ImmutableList<Song>,
     currentQueueSourceName: String,
@@ -83,11 +81,12 @@ internal fun UnifiedPlayerQueueLayer(
 ) {
     if (!shouldRenderLayer) return
 
-    LaunchedEffect(configurationResetKey) {
-        onQueueSheetHeightPxChange(0f)
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
+    // The sheet fills this box, so the box gives its height without the queue being composed
+    // while hidden (at launch that was the longest frame before the first one shown).
+    Box(modifier = Modifier.fillMaxSize().onSizeChanged { size ->
+        val measuredHeight = size.height.toFloat()
+        if (queueSheetHeightPx != measuredHeight) onQueueSheetHeightPxChange(measuredHeight)
+    }) {
         if (queueScrimAlpha > 0f) {
             Box(
                 modifier = Modifier
@@ -98,11 +97,7 @@ internal fun UnifiedPlayerQueueLayer(
             )
         }
 
-        val shouldRenderQueueSheet = remember(showQueueSheet, keepQueueSheetWarm, queueSheetHeightPx) {
-            showQueueSheet || keepQueueSheetWarm || queueSheetHeightPx == 0f
-        }
-
-        if (shouldRenderQueueSheet) {
+        if (showQueueSheet || keepQueueSheetWarm) {
             MaterialTheme(
                 colorScheme = albumColorScheme,
                 typography = MaterialTheme.typography,
@@ -118,12 +113,6 @@ internal fun UnifiedPlayerQueueLayer(
                         }
                         .graphicsLayer {
                             alpha = if (showQueueSheet || isQueueCollapsing) 1f else 0f
-                        }
-                        .onGloballyPositioned { coordinates ->
-                            val measuredHeight = coordinates.size.height.toFloat()
-                            if (queueSheetHeightPx != measuredHeight) {
-                                onQueueSheetHeightPxChange(measuredHeight)
-                            }
                         },
                     queue = currentPlaybackQueue,
                     currentQueueSourceName = currentQueueSourceName,
@@ -224,7 +213,6 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     queueSheetOffset: Animatable<Float, AnimationVector1D>,
     queueSheetHeightPx: Float,
     onQueueSheetHeightPxChange: (Float) -> Unit,
-    configurationResetKey: Any,
     currentQueueSourceName: String,
     infrequentPlayerState: StablePlayerState,
     playerViewModel: PlayerViewModel,
@@ -329,7 +317,6 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 queueSheetOffset = queueSheetOffset,
                 queueSheetHeightPx = queueSheetHeightPx,
                 onQueueSheetHeightPxChange = onQueueSheetHeightPxChange,
-                configurationResetKey = configurationResetKey,
                 playerViewModel = playerViewModel,
                 currentPlaybackQueue = currentPlaybackQueue,
                 currentQueueSourceName = currentQueueSourceName,

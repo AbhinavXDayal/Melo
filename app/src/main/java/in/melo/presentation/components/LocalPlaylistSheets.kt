@@ -106,8 +106,10 @@ fun PlaylistNameDialog(title: String, initial: String = "", onDismiss: () -> Uni
 fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> Unit) {
     val playlists by ui.model.localPlaylists.collectAsStateWithLifecycle()
     val library by ui.model.library.collectAsStateWithLifecycle()
+    val details by ui.model.details.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val addedMessage = stringResource(R.string.playlist_added)
+    val alreadyMessage = stringResource(R.string.playlist_already_added)
     val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -151,9 +153,15 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                         adding = true
                         scope.launch {
                             try {
-                                ui.model.spotifyPlaylists.add(playlist.id, ui.model.tracksOf(item))
-                                ui.model.spotifyPlaylistChanged(playlist)
-                                ui.model.showMessage(addedMessage); onDismiss()
+                                val existingIds = details[playlist.id]?.content?.tracks?.mapTo(HashSet()) { it.id }.orEmpty()
+                                val toAdd = ui.model.tracksOf(item).filter { it.id !in existingIds }
+                                if (toAdd.isEmpty()) {
+                                    ui.model.showMessage(alreadyMessage); onDismiss()
+                                } else {
+                                    ui.model.spotifyPlaylists.add(playlist.id, toAdd)
+                                    ui.model.spotifyPlaylistChanged(playlist)
+                                    ui.model.showMessage(addedMessage); onDismiss()
+                                }
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (failure: Exception) { ui.model.showMessage(failure.message.orEmpty()) }
                             finally { adding = false }
@@ -177,8 +185,14 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                         adding = true
                         scope.launch {
                             try {
-                                ui.model.addYouTubePlaylistTracks(playlist, ui.model.tracksOf(item))
-                                ui.model.showMessage(addedMessage); onDismiss()
+                                val existingIds = details[playlist.id]?.content?.tracks?.mapTo(HashSet()) { it.id }.orEmpty()
+                                val toAdd = ui.model.tracksOf(item).filter { it.id !in existingIds }
+                                if (toAdd.isEmpty()) {
+                                    ui.model.showMessage(alreadyMessage); onDismiss()
+                                } else {
+                                    ui.model.addYouTubePlaylistTracks(playlist, toAdd)
+                                    ui.model.showMessage(addedMessage); onDismiss()
+                                }
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (failure: Exception) { ui.model.showMessage(failure.message.orEmpty()) }
                             finally { adding = false }

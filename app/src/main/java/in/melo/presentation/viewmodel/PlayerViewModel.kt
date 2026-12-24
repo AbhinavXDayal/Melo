@@ -358,8 +358,8 @@ class PlayerViewModel(val model: MeloModel, private val scope: CoroutineScope) {
 
     /** Adds whatever [item] holds to a local playlist, which accepts Spotify and local tracks alike. */
     fun addToLocalPlaylist(playlistId: String, item: Music) = withTracks(item) { tracks ->
-        model.localPlaylistStore.add(playlistId, tracks)
-        sendToast(context.getString(R.string.playlist_added))
+        val added = model.localPlaylistStore.add(playlistId, tracks)
+        sendToast(context.getString(if (added) R.string.playlist_added else R.string.playlist_already_added))
     }
     fun createLocalPlaylist(name: String, item: Music? = null) {
         val playlist = model.localPlaylistStore.create(name)

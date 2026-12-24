@@ -208,9 +208,9 @@ fun UnifiedPlayerSheetV2(
     val reducedMotion = `in`.melo.presentation.utils.rememberReducedMotion()
     val sheetAnimationSpec = remember(reducedMotion) {
         if (reducedMotion) androidx.compose.animation.core.snap<Float>()
-        // The player spring: critically damped, stiffness 195, carrying the finger's
+        // The player spring: critically damped, snappy stiffness, carrying the finger's
         // speed, so the sheet settles without a timed curve's start and stop or any bounce.
-        else androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = 195f)
+        else androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = 340f)
     }
     val sheetAnimationMutex = remember { MutatorMutex() }
     val sheetExpandedTargetY = 0f
@@ -782,7 +782,6 @@ fun UnifiedPlayerSheetV2(
                 queueSheetOffset = queueSheetOffset,
                 queueSheetHeightPx = queueSheetHeightPx,
                 onQueueSheetHeightPxChange = onQueueSheetHeightPxChange,
-                configurationResetKey = configuration,
                 currentQueueSourceName = currentQueueSourceName,
                 infrequentPlayerState = infrequentPlayerState,
                 playerViewModel = playerViewModel,
