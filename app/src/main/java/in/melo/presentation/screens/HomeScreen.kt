@@ -505,8 +505,6 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
         (displayedSpeedDialEntries.isNotEmpty() || showSpeedDialSkeleton)
     val hasHomeChips = false
     val homeChipsIndexOffset = 2 + (if (hasHomeChips) 1 else 0)
-    var activeJamCode by rememberSaveable { mutableStateOf<String?>(null) }
-    var showJamDialog by rememberSaveable { mutableStateOf(false) }
     // First feed shelf, after the pinned chips, Speed Dial and the artist dial.
     val feedCategoriesIndex = homeChipsIndexOffset + (if (homeSpeedDialVisible) 1 else 0) + (if (hasArtistPage) 1 else 0)
     var homeChipsPx by remember { mutableIntStateOf(0) }
@@ -719,55 +717,6 @@ fun HomeScreen(model: MeloModel, navController: NavHostController, paddingValues
                             },
                             modifier = Modifier.padding(top = MeloLayout.Space2),
                         )
-                    }
-                    item(key = "home_jam") {
-                        val isSignedIn = youTubeAccount != null || discovery.spotifyEnabled
-                        val meloUsername by model.meloUsername.collectAsStateWithLifecycle()
-                        val jamContext = androidx.compose.ui.platform.LocalContext.current
-                        var showUsernamePrompt by remember { mutableStateOf(false) }
-                        val ensureJamCode: () -> String = {
-                            activeJamCode ?: ("MELO-" + (1000..9999).random()).also { activeJamCode = it }
-                        }
-                        HomeJamSection(
-                            isSignedIn = isSignedIn,
-                            meloUsername = meloUsername,
-                            activeJamCode = activeJamCode,
-                            onStartOrOpenJam = {
-                                ensureJamCode()
-                                showJamDialog = true
-                            },
-                            onInviteFriends = {
-                                ensureJamCode()
-                                showJamDialog = true
-                            },
-                            onJoinJam = { code ->
-                                activeJamCode = code
-                                model.showMessage("${jamContext.getString(R.string.home_jam_title)}: $code")
-                            },
-                            onSignInClick = {
-                                navController.navigateSafely(Screen.SettingsCategory.createRoute("account"))
-                            },
-                            onPickUsernameClick = { showUsernamePrompt = true },
-                        )
-                        if (showUsernamePrompt) {
-                            UsernamePickerDialog(
-                                currentUsername = meloUsername,
-                                onSave = { raw -> model.registerMeloUsername(raw) },
-                                onDismiss = { showUsernamePrompt = false },
-                            )
-                        }
-                        if (showJamDialog && activeJamCode != null) {
-                            val code = activeJamCode!!
-                            HomeJamHostDialog(
-                                jamCode = code,
-                                onSearchUsers = { q -> model.jamDirectory.searchUsernames(q) },
-                                onInviteUser = { targetUsername ->
-                                    model.jamDirectory.sendInvite(targetUsername, code)
-                                    model.showMessage(jamContext.getString(R.string.jam_invited_message, targetUsername, code))
-                                },
-                                onDismiss = { showJamDialog = false },
-                            )
-                        }
                     }
                     if (homeSpeedDialVisible) {
                         item(key = "speed_dial", contentType = "speed_dial") {

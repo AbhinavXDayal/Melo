@@ -129,6 +129,7 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                 modifier = Modifier.padding(start = 8.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             LazyColumn(verticalArrangement = Arrangement.spacedBy(MeloLayout.Space2)) {
                 item(key = "new") {
@@ -136,8 +137,13 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                         Modifier.fillMaxWidth().clip(MeloLayout.PanelShape).clickable { creating = true }.padding(MeloLayout.Space3),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(MeloIcons.Add, null, Modifier.size(44.dp).padding(8.dp))
-                        Text(stringResource(R.string.spotify_playlist_new), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+                        Icon(MeloIcons.Add, null, Modifier.size(44.dp).padding(8.dp), tint = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            stringResource(R.string.spotify_playlist_new),
+                            Modifier.padding(start = 12.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
                 items(accountPlaylists, key = { it.id }) { playlist ->
@@ -155,8 +161,15 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                     }.padding(MeloLayout.Space3), verticalAlignment = Alignment.CenterVertically) {
                         SmartImage(model = playlist.imageUrl, contentDescription = null, shape = MeloLayout.CardShape,
                             targetSize = SmartImageCompactListTargetSize, modifier = Modifier.size(44.dp))
-                        Text(playlist.title, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Spotify", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            playlist.title,
+                            Modifier.weight(1f).padding(horizontal = 12.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text("Spotify", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 items(youTubePlaylists, key = { it.id }) { playlist ->
@@ -173,8 +186,15 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                     }.padding(MeloLayout.Space3), verticalAlignment = Alignment.CenterVertically) {
                         SmartImage(model = playlist.imageUrl, contentDescription = null, shape = MeloLayout.CardShape,
                             targetSize = SmartImageCompactListTargetSize, modifier = Modifier.size(44.dp))
-                        Text(playlist.title, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("YouTube Music", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            playlist.title,
+                            Modifier.weight(1f).padding(horizontal = 12.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text("YouTube Music", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 items(playlists, key = { it.id }) { playlist ->
@@ -193,7 +213,10 @@ fun AddToLocalPlaylistSheet(item: Music, ui: PlayerViewModel, onDismiss: () -> U
                         )
                         Text(
                             playlist.name, Modifier.weight(1f).padding(horizontal = 12.dp),
-                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         LocalBadge()
                     }

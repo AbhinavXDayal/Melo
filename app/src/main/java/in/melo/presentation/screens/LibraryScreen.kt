@@ -7,7 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 
@@ -578,11 +580,12 @@ private fun PlaylistsTab(
             ?.key ?: "—"
     }
 
-    val gridRows = remember(playlists) { playlists.take(6).chunked(3) }
+    val gridRows = remember(playlists) { playlists.chunked(3) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(start = MeloLayout.Space4, end = MeloLayout.Space4, top = 4.dp, bottom = bottom),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

@@ -100,8 +100,6 @@ fun AccountScreen(model: MeloModel, account: AccountUi) {
                 Text(stringResource(R.string.melo_intro_sources),
                     style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                 Spacer(Modifier.height(MeloLayout.Space6))
-                UsernamePickerCard(model)
-                Spacer(Modifier.height(MeloLayout.Space4))
                 MeloCard(shape = MeloLayout.PanelShape, color = `in`.melo.presentation.components.pageCardColor(colors.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(MeloLayout.PageGutter)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
